@@ -180,6 +180,7 @@ it('apagar da lixeira pede confirmação', async () => {
 it('a senha de app aparece uma vez só', async () => {
   simularApi({
     'GET /auth/senhas-app': [],
+    'GET /links': [],
     'GET /auth/sessoes': [],
     'GET /disco': { total: 100, livre: 5, alerta: true },
     'POST /auth/senhas-app': {
@@ -198,4 +199,60 @@ it('a senha de app aparece uma vez só', async () => {
   expect(await screen.findByText('abcd-segredo')).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Fechar' }));
   expect(screen.queryByText('abcd-segredo')).toBeNull();
+});
+
+const link = {
+  id: 'l1',
+  nome: 'a.pdf',
+  criadoEm: '2026-12-01T00:00:00Z',
+  expiraEm: '2026-12-04T00:00:00Z',
+  comSenha: true,
+  downloads: 1,
+};
+
+it('cria um link com prazo e senha e mostra o endereço completo', async () => {
+  const pedidos = simularApi({
+    'GET /espacos/e1/itens': pagina([item('a.pdf')]),
+    'POST /itens/a.pdf/links': { ...link, url: '/s/abc' },
+  });
+  abrir();
+  await screen.findByText('a.pdf');
+  await userEvent.click(screen.getByRole('button', { name: 'Criar link' }));
+  const janela = within(screen.getByRole('dialog'));
+  await userEvent.selectOptions(janela.getByLabelText('Vale por'), '3 dias');
+  await userEvent.type(janela.getByLabelText('Senha (opcional)'), 'segredo');
+  await userEvent.click(janela.getByRole('button', { name: 'Criar link' }));
+  expect(await janela.findByText(`${location.origin}/s/abc`)).toBeTruthy();
+  expect(pedidos.at(-1)!.corpo).toEqual({ horas: 72, senha: 'segredo' });
+});
+
+it('sem senha, não manda senha vazia', async () => {
+  const pedidos = simularApi({
+    'GET /espacos/e1/itens': pagina([item('a.pdf')]),
+    'POST /itens/a.pdf/links': { ...link, url: 'https://n.ts.net:8443/s/abc' },
+  });
+  abrir();
+  await screen.findByText('a.pdf');
+  await userEvent.click(screen.getByRole('button', { name: 'Criar link' }));
+  const janela = within(screen.getByRole('dialog'));
+  await userEvent.click(janela.getByRole('button', { name: 'Criar link' }));
+  expect(await janela.findByText('https://n.ts.net:8443/s/abc')).toBeTruthy();
+  expect(pedidos.at(-1)!.corpo).toEqual({ horas: 24 });
+});
+
+it('cancela um link ativo', async () => {
+  let ativos = [link];
+  simularApi({
+    'GET /auth/senhas-app': [],
+    'GET /auth/sessoes': [],
+    'GET /disco': { total: 100, livre: 50, alerta: false },
+    'GET /links': () => ativos,
+    'DELETE /links/l1': () => {
+      ativos = [];
+      return undefined;
+    },
+  });
+  abrir('/configuracoes');
+  await userEvent.click(await screen.findByRole('button', { name: 'Cancelar o link de a.pdf' }));
+  expect(await screen.findByText(/^Nenhum\. Para criar um/)).toBeTruthy();
 });

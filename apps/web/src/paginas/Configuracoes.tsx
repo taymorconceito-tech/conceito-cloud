@@ -1,11 +1,17 @@
-import type { SenhaAppCriada, SenhaAppResumo, SessaoResumo, UsoDoDisco } from '@conceito/shared';
+import type {
+  LinkResumo,
+  SenhaAppCriada,
+  SenhaAppResumo,
+  SessaoResumo,
+  UsoDoDisco,
+} from '@conceito/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useUsuario } from '../acesso/AuthContext';
 import { api } from '../comum/api';
 import { useAvisar, useTentar } from '../comum/Avisos';
 import { Dialogo } from '../comum/Dialogo';
-import { dataHora, tamanho } from '../comum/formato';
+import { contar, dataHora, tamanho } from '../comum/formato';
 
 export function Configuracoes() {
   const usuario = useUsuario();
@@ -20,6 +26,7 @@ export function Configuracoes() {
     queryKey: ['sessoes'],
     queryFn: () => api<SessaoResumo[]>('/auth/sessoes'),
   });
+  const links = useQuery({ queryKey: ['links'], queryFn: () => api<LinkResumo[]>('/links') });
   const disco = useQuery({ queryKey: ['disco'], queryFn: () => api<UsoDoDisco>('/disco') });
   const [nova, setNova] = useState<SenhaAppCriada | null>(null);
 
@@ -87,6 +94,35 @@ export function Configuracoes() {
                 }
               >
                 Revogar
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section>
+        <h2 className="font-semibold">Links ativos</h2>
+        {links.data?.length === 0 && (
+          <p className="text-suave mt-1 text-sm">
+            Nenhum. Para criar um, abra o menu de um arquivo ou pasta e escolha “Criar link”.
+          </p>
+        )}
+        <ul className="divide-linha mt-2 divide-y">
+          {links.data?.map((l) => (
+            <li key={l.id} className="flex items-center gap-4 py-2 text-sm">
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{l.nome}</p>
+                <p className="text-suave text-xs">
+                  Até {dataHora(l.expiraEm)}, {l.comSenha ? 'com senha' : 'sem senha'},{' '}
+                  {contar(l.downloads, 'download', 'downloads')}
+                </p>
+              </div>
+              <button
+                className="text-perigo min-h-11"
+                aria-label={`Cancelar o link de ${l.nome}`}
+                onClick={() => void remover(`/links/${l.id}`, 'links', 'Link cancelado')}
+              >
+                Cancelar
               </button>
             </li>
           ))}

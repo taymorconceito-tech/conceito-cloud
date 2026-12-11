@@ -4,6 +4,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useAtualizar, useEspacos, usePasta } from '../arquivos/consultas';
 import { enviarSoltos, lerSoltos } from '../arquivos/envios';
+import { CriarLink } from '../arquivos/CriarLink';
 import { EscolherPasta, type LocalEscolhido } from '../arquivos/EscolherPasta';
 import { PedirNome } from '../arquivos/PedirNome';
 import { Previa, tipoDePrevia } from '../arquivos/Previa';
@@ -14,7 +15,7 @@ import { contar, dataHora, tamanho } from '../comum/formato';
 
 type Janela =
   | { tipo: 'nova-pasta' }
-  | { tipo: 'renomear' | 'previa' | 'versoes'; item: Item }
+  | { tipo: 'renomear' | 'previa' | 'versoes' | 'link'; item: Item }
   | { tipo: 'mover' | 'copiar'; itens: Item[] };
 
 export function Arquivos() {
@@ -237,6 +238,7 @@ export function Arquivos() {
                         ['Versões', () => setJanela({ tipo: 'versoes', item: i })],
                       ] as Acao[])
                     : []),
+                  ['Criar link', () => setJanela({ tipo: 'link', item: i })],
                   ['Renomear', () => setJanela({ tipo: 'renomear', item: i })],
                   ['Mover', () => setJanela({ tipo: 'mover', itens: [i] })],
                   ['Copiar', () => setJanela({ tipo: 'copiar', itens: [i] })],
@@ -281,6 +283,7 @@ export function Arquivos() {
         />
       )}
       {janela?.tipo === 'previa' && <Previa item={janela.item} aoFechar={() => setJanela(null)} />}
+      {janela?.tipo === 'link' && <CriarLink item={janela.item} aoFechar={() => setJanela(null)} />}
       {janela?.tipo === 'versoes' && (
         <Versoes item={janela.item} aoFechar={() => setJanela(null)} />
       )}
