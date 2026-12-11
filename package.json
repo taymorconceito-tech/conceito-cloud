@@ -11,7 +11,8 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "test": "npm run build -w @conceito/shared && npm test -w @conceito/api && npm test -w @conceito/web && npm run test:deploy",
+    "test": "npm run build -w @conceito/shared && npm test -w @conceito/api && npm test -w @conceito/web && npm run test:deploy && npm run test:sync",
+    "test:sync": "npm run build -w @conceito/shared && npm run build -w @conceito/api && docker compose --progress quiet -f docker-compose.test.yml up -d --wait && cd sync && go vet ./... && go test ./...",
     "test:deploy": "node --test \"deploy/**/*.test.mjs\"",
     "typecheck": "npm run build -w @conceito/shared && npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
