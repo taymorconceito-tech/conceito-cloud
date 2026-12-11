@@ -30,7 +30,8 @@
 - Hospedagem: local durante o desenvolvimento; depois um mini PC da empresa.
 - Escopo: v1 + v2 juntas (programa de sincronização próprio para Windows + histórico de versões).
 - ADR 0001: NestJS 12 + React (Vite, TS) no servidor e na web; programa de sincronização em Go. Equipe sabe TypeScript. WebDAV escrito por nós.
-- Login com Google (OAuth/OIDC) com lista de e-mails autorizados; acesso de emergência local e senhas de app para WebDAV e sincronização.
+- ADR 0002: arquivos com os nomes reais no disco; .versoes, .lixeira e .tmp separados; gravação atômica.
+- ADR 0003: login via Firebase Auth com Google no modelo do scalex, com lista de autorizados (sem criar usuário), troca do ID token por sessão em cookie, firebase-admin só com o ID do projeto; acesso de emergência e senhas de app.
 
 ## Premissas
 - Ver docs/claude-stack/ideia-2026-12-11-conceito-cloud.md (aprovado).
