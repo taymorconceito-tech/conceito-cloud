@@ -43,7 +43,10 @@ export class EnvioTusService {
   private readonly log = new Logger(EnvioTusService.name);
   private readonly quem = new AsyncLocalStorage<Usuario>();
   private readonly finalizando = new Set<string>();
-  private readonly concluidos = new Map<string, { dono: string; tamanho: number }>();
+  private readonly concluidos = new Map<
+    string,
+    { dono: string; tamanho: number; resultado: Record<string, string> }
+  >();
   private readonly store: FileStore;
   private readonly servidor: Server;
 
@@ -98,6 +101,7 @@ export class EnvioTusService {
           'Cache-Control': 'no-store',
           'Upload-Offset': String(pronto.tamanho),
           'Upload-Length': String(pronto.tamanho),
+          ...pronto.resultado,
         })
         .end();
       return;
@@ -153,15 +157,18 @@ export class EnvioTusService {
           esperada: m.etag === undefined ? undefined : m.etag || null,
         },
       );
-      this.concluidos.set(upload.id, { dono: usuario.id, tamanho: upload.size! });
-      setTimeout(() => this.concluidos.delete(upload.id), MEMORIA_CONCLUIDOS).unref();
-      return {
-        headers: {
-          'X-Conceito-Item': no.id,
-          'X-Conceito-Etag': no.etag,
-          'X-Conceito-Criado': criado ? '1' : '0',
-        },
+      const headers = {
+        'X-Conceito-Item': no.id,
+        'X-Conceito-Etag': no.etag,
+        'X-Conceito-Criado': criado ? '1' : '0',
       };
+      this.concluidos.set(upload.id, {
+        dono: usuario.id,
+        tamanho: upload.size!,
+        resultado: headers,
+      });
+      setTimeout(() => this.concluidos.delete(upload.id), MEMORIA_CONCLUIDOS).unref();
+      return { headers };
     } finally {
       // Deu certo ou não, o envio acabou: se falhou, o cliente recomeça em vez de ver "completo".
       await this.disco.apagarTudo(this.disco.absoluto('.tmp', 'tus', upload.id));

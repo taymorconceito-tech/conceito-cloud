@@ -144,7 +144,9 @@ describe('envio tus', () => {
     expect(item).toMatchObject({ tamanho: 3_000_000, mtime: '2023-11-14T22:13:20.000Z' });
     expect((await stat(a.noDisco('grande.bin'))).mtimeMs).toBe(1700000000000);
     // Quem perdeu a última resposta descobre que terminou, sem reenviar.
-    expect((await head(a, url)).get('Upload-Offset')).toBe('3000000');
+    const perdido = await head(a, url);
+    expect(perdido.get('Upload-Offset')).toBe('3000000');
+    expect(perdido.get('X-Conceito-Item')).toBe(id);
     expect(await temporarios()).toEqual([]);
   });
 
