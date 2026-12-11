@@ -31,10 +31,11 @@
 - Escopo: v1 + v2 juntas (programa de sincronização próprio para Windows + histórico de versões).
 - ADR 0001: NestJS 12 + React (Vite, TS) no servidor e na web; programa de sincronização em Go. Equipe sabe TypeScript. WebDAV escrito por nós.
 - ADR 0002: arquivos com os nomes reais no disco; .versoes, .lixeira e .tmp separados; gravação atômica.
+- ADR 0004: PostgreSQL + TypeORM (migrações como no scalex); tudo em docker-compose (db, api, web nginx); só o nginx publica porta.
 - ADR 0003: login via Firebase Auth com Google no modelo do scalex, com lista de autorizados (sem criar usuário), troca do ID token por sessão em cookie, firebase-admin só com o ID do projeto; acesso de emergência e senhas de app.
 
 ## Premissas
 - Ver docs/claude-stack/ideia-2026-12-11-conceito-cloud.md (aprovado).
 
 ## Pendências
-- Ambiente local: Node.js e Go não instalados (necessários para a stack). Python não instalado; symlinks indisponíveis (sem Modo de Desenvolvedor). Os scripts bin/ do claude-stack (modo-auto, dev-auto) dependem de Python.
+- Ambiente local: Docker Desktop (com WSL 2), Node.js LTS e Go não instalados (necessários para a stack). Python não instalado; symlinks indisponíveis (sem Modo de Desenvolvedor). Os scripts bin/ do claude-stack (modo-auto, dev-auto) dependem de Python.
