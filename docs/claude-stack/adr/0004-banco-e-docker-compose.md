@@ -29,7 +29,12 @@ O servidor (NestJS, ADR 0001) precisa de um banco para usuários, sessões, senh
 |---|---|---|
 | `db` | PostgreSQL, volume `pgdata` | só na rede interna do compose |
 | `api` | NestJS (API, WebDAV, tus, sessões); roda as migrações ao subir | só na rede interna |
-| `web` | nginx: serve o React compilado (PWA) e faz proxy de `/api`, `/dav` e `/uploads` para `api` | única porta publicada (padrão `127.0.0.1:8080`) |
+| `web` | nginx: serve o React compilado (PWA) e faz proxy de `/api`, `/dav` e `/uploads` para `api`; segundo `server` na porta 8443 só para `/s/<token>` (links temporários) | para a tailnet via `tailscale`; no host só `127.0.0.1:8080` para manutenção |
+| `tailscale` | `tailscaled` + Tailscale Serve (HTTPS na tailnet) | rede privada Tailscale (ADR 0009) |
+| `funil` | liga e desliga o Funnel da porta 8443 conforme haja link ativo | interno |
+| `backup` | restic agendado: `pg_dump` + `DATA_DIR` + `.env` para disco USB | interno |
+
+*Atualizado em 2026-12-11 pelo ADR 0009: entraram `tailscale`, `funil` e `backup`.*
 
 **Volumes:**
 - `pgdata`: dados do PostgreSQL.
@@ -41,7 +46,7 @@ O servidor (NestJS, ADR 0001) precisa de um banco para usuários, sessões, senh
 
 **Ambientes e operação:**
 - `docker-compose.override.yml` para desenvolvimento: código montado com recarga automática e portas de depuração.
-- O acesso de fora (HTTPS e túnel) e o backup ficam no ADR de implantação. Eles entram como serviços extras do compose.
+- O acesso de fora (Tailscale) e o backup estão no ADR 0009.
 - Healthchecks em todos os serviços e `restart: unless-stopped`, para o mini PC voltar sozinho depois de uma queda de energia.
 
 ## Consequências

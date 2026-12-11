@@ -1,20 +1,20 @@
 # Progresso — conceito-cloud (/criar)
 
-**Objetivo:** nuvem própria de arquivos para a empresa, substituindo o Google Drive. Nextcloud e OpenCloud (opencloud-eu/opencloud) servem só de referência; a aplicação é nossa.
-**Usuários:** dono + sócio, compartilhando arquivos.
-**Requisito:** acesso de qualquer lugar do mundo.
+**Objetivo:** nuvem própria de arquivos (substitui o Google Drive). Nextcloud e OpenCloud (opencloud-eu/opencloud) servem só de referência; a aplicação é nossa.
+**Usuários:** você + sócio. Uso classificado pelo usuário como pessoal.
+**Requisito:** acesso de qualquer lugar, 100% privado (Tailscale); links temporários de 1 dia sob demanda.
 **Path:** C:\Users\taymo\projects\conceito-cloud (remoto: github.com/taymorconceito-tech/conceito-cloud, via SSH)
 
 **Kanban:** https://claude.ai/artifact/Jpxcf5WMGymyHszc6E2tNN (artifact 905d9696-1c85-47ec-afdf-94ade13ad65b, coleção `cards`, colunas backlog/todo/doing/review/done). Atualizar os cartões a cada etapa.
 
 ## Etapa atual
-2. Decisões de arquitetura (Fase 1)
+3. Plano: escrito, aguardando a aprovação final da Fase 1.
 
 ## Etapas
 - [x] 0. Setup
-- [x] 1. Design doc (aprovado 2026-12-11)
-- [ ] 2. Decisões de arquitetura (ADRs)
-- [ ] 3. Plano
+- [x] 1. Design doc (aprovado 2026-12-11; atualizado com Tailscale e links temporários)
+- [x] 2. Decisões de arquitetura (ADRs 0001–0009 + arquitetura.md; 0005–0009 aceitos via "segue com as recomendações")
+- [ ] 3. Plano (docs/claude-stack/plano-2026-12-11-conceito-cloud.md, aguardando aprovação)
 - [ ] 4. Implementação
 - [ ] 5. QA
 - [ ] 6. Segurança
@@ -24,18 +24,27 @@
 ## Decisões
 - Não usar o Nextcloud; construir uma aplicação própria tendo Nextcloud e OpenCloud como referência.
 - Motivação: ter um produto próprio (não custo nem espaço).
-- Usos a cobrir: navegador, pasta no PC, celular e links para clientes.
+- Usos a cobrir: navegador, pasta no PC, celular e links temporários.
 - Sem edição de documentos no navegador.
-- Caminho A: servidor e interface web próprios, celular via PWA, pasta no PC via WebDAV. App de sincronização próprio fica para a v2.
-- Hospedagem: local durante o desenvolvimento; depois um mini PC da empresa.
+- Caminho A: servidor e interface web próprios, celular via PWA, pasta no PC via WebDAV.
 - Escopo: v1 + v2 juntas (programa de sincronização próprio para Windows + histórico de versões).
+- Hospedagem: local durante o desenvolvimento; depois um mini PC com Linux.
 - ADR 0001: NestJS 12 + React (Vite, TS) no servidor e na web; programa de sincronização em Go. Equipe sabe TypeScript. WebDAV escrito por nós.
 - ADR 0002: arquivos com os nomes reais no disco; .versoes, .lixeira e .tmp separados; gravação atômica.
-- ADR 0004: PostgreSQL + TypeORM (migrações como no scalex); tudo em docker-compose (db, api, web nginx); só o nginx publica porta.
 - ADR 0003: login via Firebase Auth com Google no modelo do scalex, com lista de autorizados (sem criar usuário), troca do ID token por sessão em cookie, firebase-admin só com o ID do projeto; acesso de emergência e senhas de app.
+- ADR 0004: PostgreSQL + TypeORM (migrações como no scalex); tudo em docker-compose.
+- ADR 0005: API REST /api/v1, tus (pedaços de 50 MB), WebDAV próprio em /dav, ETag sha256, registro de mudanças, links /s/<token> (24 h, máximo de 7 dias).
+- ADR 0006: sincronização por changes?since + fsnotify + SQLite local; tabela de três pontas; cópias de conflito; pausa em exclusão em massa.
+- ADR 0007: .env validado na subida (zod); .env.example no Git; segredos fora dos logs.
+- ADR 0008: Jest (api), Vitest (web), go test + bateria de cenários (sync), script de restauração.
+- ADR 0009: Tailscale Personal (sem Cloudflare, por decisão do usuário); Funnel só na porta 8443 (/s/*) e só enquanto houver link ativo (sidecar funil); backup restic diário para disco USB.
 
 ## Premissas
-- Ver docs/claude-stack/ideia-2026-12-11-conceito-cloud.md (aprovado).
+- Ver docs/claude-stack/ideia-2026-12-11-conceito-cloud.md.
 
 ## Pendências
-- Ambiente local: Docker Desktop (com WSL 2), Node.js LTS e Go não instalados (necessários para a stack). Python não instalado; symlinks indisponíveis (sem Modo de Desenvolvedor). Os scripts bin/ do claude-stack (modo-auto, dev-auto) dependem de Python.
+- Ambiente local: Docker Desktop (com WSL 2), Node.js 26 LTS e Go 1.27 não instalados. Instalação pelo usuário antes da Fase 2.
+- Python não instalado e symlinks indisponíveis (sem Modo de Desenvolvedor): os scripts bin/ do claude-stack (modo-auto, dev-auto) não rodam. O modo construção terá de ser configurado de outro jeito (settings.local.json do projeto) ou o Python instalado.
+- Firebase: projeto e app web a criar pelo usuário (antes do teste real de login).
+- Tailscale: conta e auth key a criar pelo usuário (M6).
+- Versões de react-router, tailwind, @tanstack/react-query, pdfjs-dist, archiver, argon2 e wincred ainda não conferidas: conferir no registro antes de instalar.
