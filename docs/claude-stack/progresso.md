@@ -43,7 +43,7 @@
 - Ver docs/claude-stack/ideia-2026-12-11-conceito-cloud.md.
 
 ## Pendências
-- Ambiente local: Docker Desktop (com WSL 2), Node.js 26 LTS e Go 1.27 não instalados. Instalação pelo usuário antes da Fase 2.
+- Ambiente local Windows: sem Docker (não roda nesta máquina), sem Node e sem Go. Substituído pelo Codespaces (ver abaixo).
 - Python não instalado e symlinks indisponíveis (sem Modo de Desenvolvedor): os scripts bin/ do claude-stack (modo-auto, dev-auto) não rodam. O modo construção terá de ser configurado de outro jeito (settings.local.json do projeto) ou o Python instalado.
 - Firebase: projeto e app web a criar pelo usuário (antes do teste real de login).
 - Tailscale: conta e auth key a criar pelo usuário (M6).
