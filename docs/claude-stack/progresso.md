@@ -48,3 +48,4 @@
 - Firebase: projeto e app web a criar pelo usuário (antes do teste real de login).
 - Tailscale: conta e auth key a criar pelo usuário (M6).
 - Versões de react-router, tailwind, @tanstack/react-query, pdfjs-dist, archiver, argon2 e wincred ainda não conferidas: conferir no registro antes de instalar.
+- Ambiente de desenvolvimento (2026-12-11): Docker não roda nesta máquina Windows. Desenvolvimento no GitHub Codespaces (.devcontainer com Docker-in-Docker, Node 26, Go 1.27 e Claude Code). Servidor final continua sendo o mini PC. Ao retomar no Codespace: ler este arquivo e continuar da etapa atual. As skills do claude-stack e a memória local do Claude não existem no Codespace.
