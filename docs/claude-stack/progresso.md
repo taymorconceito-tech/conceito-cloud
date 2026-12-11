@@ -63,7 +63,7 @@
 - Alteração feita direto no disco não gera versão do conteúdo anterior (ele já não existe mais).
 
 ## Kanban: cartões a mover
-- Passos 1 a 20: para `done`.
+- Nenhum pendente: quadro atualizado em 2026-12-11 até o passo 20 (M2).
 
 ## Decisões
 - Não usar o Nextcloud; construir uma aplicação própria tendo Nextcloud e OpenCloud como referência.
