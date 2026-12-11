@@ -234,11 +234,15 @@ describe('download', () => {
     );
   });
 
-  it('arquivo oculto baixa e pasta não', async () => {
+  it('arquivo oculto baixa e pasta vira zip', async () => {
     const id = await a.arquivo('.env', 'x');
     expect((await a.cliente.get(`/api/v1/itens/${id}/conteudo`)).status).toBe(200);
     const p = await a.pasta('NaoBaixa');
-    expect((await a.cliente.get(`/api/v1/itens/${p}/conteudo`)).status).toBe(400);
+    await a.arquivo('dentro.txt', 'oi', p);
+    const r = await a.cliente.get(`/api/v1/itens/${p}/conteudo`);
+    expect(r.status).toBe(200);
+    expect(r.get('Content-Type')).toContain('zip');
+    expect(r.get('Content-Disposition')).toContain('NaoBaixa.zip');
     expect(existsSync(a.noDisco('.env'))).toBe(true);
   });
 });

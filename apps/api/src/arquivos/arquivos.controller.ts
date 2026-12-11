@@ -30,6 +30,7 @@ import { ArvoreService, paraItem } from './arvore.service.js';
 import { ConteudoService } from './conteudo.service.js';
 import { DiscoService } from './disco.service.js';
 import { enviarArquivo } from './download.js';
+import { enviarZip } from './zip.js';
 import { EspacosService } from './espacos.service.js';
 import { LixeiraService } from './lixeira.service.js';
 import { MudancasService } from './mudancas.service.js';
@@ -135,12 +136,12 @@ export class ArquivosController {
 
   @Delete('itens/:id')
   @HttpCode(204)
-  excluir(
+  async excluir(
     @UsuarioAtual() u: Usuario,
     @Param('id', id) itemId: string,
     @Query(validar(consultaExcluir)) q: z.infer<typeof consultaExcluir>,
   ): Promise<void> {
-    return this.lixeira.excluir(u, itemId, q.etag);
+    await this.lixeira.excluir(u, itemId, q.etag);
   }
 
   @Get('itens/:id/conteudo')
@@ -151,7 +152,7 @@ export class ArquivosController {
     @Res() res: Response,
   ): Promise<void> {
     const no = await this.arvore.obter(u, itemId);
-    if (no.tipo === 'pasta') throw new ErroApp(400, 'e_pasta', 'Pastas não têm conteúdo');
+    if (no.tipo === 'pasta') return enviarZip(res, no, this.arvore, this.disco);
     const absoluto = await this.arvore.absolutoDoNo(no);
     await this.disco.conferirSemLinks(absoluto);
     await enviarArquivo(

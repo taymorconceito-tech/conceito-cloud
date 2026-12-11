@@ -19,6 +19,7 @@
     "@nestjs/typeorm": "^12.0.3",
     "@tus/file-store": "^2.1.2",
     "@tus/server": "^2.4.7",
+    "archiver": "^8.0.0",
     "argon2": "^0.45.2",
     "cookie-parser": "^1.4.7",
     "firebase-admin": "^14.6.0",
@@ -33,6 +34,7 @@
   },
   "devDependencies": {
     "@nestjs/testing": "^12.6.3",
+    "@types/archiver": "^8.0.0",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/pg": "^8.23.1",
