@@ -8,7 +8,13 @@
 **Kanban:** https://claude.ai/artifact/Jpxcf5WMGymyHszc6E2tNN (artifact 905d9696-1c85-47ec-afdf-94ade13ad65b, coleção `cards`, colunas backlog/todo/doing/review/done). Atualizar os cartões a cada etapa.
 
 ## Etapa atual
-4. Implementação (Fase 2). M3 concluído; próximo: M4, passo 29.
+4. Implementação (Fase 2). M4 em andamento: passos 29 (WebDAV) e 30 (links temporários) concluídos, testados e commitados localmente. **Próximo: M4, passo 31** (sidecar `funil` que liga/desliga o Tailscale Funnel conforme `/internal/links/ativos`; o endpoint em si já existe e é testado). Depois 32 (nginx de produção) e 33 (guia de uso).
+
+### Ao retomar
+- **De outro PC:** reabrir *este mesmo Codespace* (o estado persiste: os 4 commits locais de M4 e a árvore de trabalho continuam aqui, pois nada foi enviado com `git push`). Se em vez disso for um clone/máquina nova, pedir ao usuário para eu dar `push` primeiro — senão o trabalho de M4 não estará lá.
+- `cd /workspaces/conceito-cloud`; conferir `git log --oneline -6` (os 4 commits locais de M4 já estão lá, sem assinatura de IA) e `npm test -w @conceito/api` (135 testes verdes, inclui 29 de webdav+links).
+- Continuar no passo 31. Mover os cartões do kanban (ver "Kanban: cartões a mover" abaixo) — o artifact tools estava disponível nesta sessão.
+- Regras de sempre seguem valendo: commits locais, pequenos, imperativo, **sem assinatura de IA**; **não dar `git push`** sem o usuário pedir; não instalar pacote fora do plano sem perguntar; segredos nunca no Git.
 
 ## Etapas
 - [x] 0. Setup
@@ -50,6 +56,8 @@
 - [x] 26. Lixeira e versões na web
 - [x] 27. Configurações: senhas de app e sessões
 - [x] 28. PWA
+- [x] 29. WebDAV em /dav (OPTIONS/PROPFIND/PROPPATCH/GET/HEAD/PUT/DELETE/MKCOL/COPY/MOVE/LOCK/UNLOCK)
+- [x] 30. Links temporários /s/<token> (24 h, máx. 7 dias, senha opcional, revogar, pasta em zip)
 
 ## Versões conferidas na instalação (2026-12-11)
 - Mudaram de versão principal desde o plano, usamos a atual: react-router 8, firebase (web) 13, vite-plugin-pwa 2.
@@ -72,12 +80,17 @@
 
 - Teste real em 2026-12-11: envio de 2 GB pelo servidor da web, interrompido e retomado em 1,2 GB, com hash igual no servidor e no download (44 s).
 
+- WebDAV (classes 1 e 2) escrito à mão em `/dav` como middleware antes do roteador do Nest; só senhas de app (Basic), não o cookie da web. PROPPATCH guarda a data do Windows (`definirData`, sem versão). Arquivo criado vazio e depois preenchido não deixa versão vazia (macOS/Office). DELETE/MOVE mandam o substituído para a lixeira.
+- Links temporários `/s/<token>`: token só no URL, nunca no banco (guardamos o hash). 24 h por padrão, máximo `LINK_MAX_DIAS` (7). Senha opcional via HMAC + cookie por link. Pasta baixa como zip em streaming (`archiver`). Expirado → 410; revogado/excluído/dono inativo → 404; senha errada → limite (429). Mover item para outro espaço revoga o link.
+- `/internal/links/ativos` só responde pela rede interna do compose (trust proxy); o sidecar `funil` (passo 31) vai ligar/desligar o Funnel por ele.
+- `archiver` 8 adicionado ao plano (download de pasta em zip, no servidor e nos links). `overrides` na raiz fixa `minimatch ^11` (vinha de `readdir-glob` do archiver). `npm audit`: 0 em produção.
+
 ## A conferir por uma pessoa
 - A aparência da interface (computador, celular, claro e escuro): não há navegador neste ambiente. As cores são uma proposta; trocam-se em `apps/web/src/estilo.css`, e o ícone em `apps/web/public`.
 - Login com o Firebase real, inclusive na PWA instalada no celular (o login por redirecionamento pode ser barrado por alguns navegadores).
 
 ## Kanban: cartões a mover
-- Nenhum pendente: quadro atualizado em 2026-12-11 até o passo 20 (M2).
+- **Pendente:** mover para `done` os cartões de M3 (passos 21–28) e de M4 passos 29 (WebDAV) e 30 (links temporários), já concluídos e commitados. Pôr em `doing` o passo 31 (sidecar funil). Usar o artifact `905d9696-1c85-47ec-afdf-94ade13ad65b`, coleção `cards` (não feito ainda nesta parada).
 
 ## Decisões
 - Não usar o Nextcloud; construir uma aplicação própria tendo Nextcloud e OpenCloud como referência.
