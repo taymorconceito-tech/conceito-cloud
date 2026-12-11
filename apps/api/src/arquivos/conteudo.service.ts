@@ -72,21 +72,25 @@ export class ConteudoService {
           [atual.id],
         );
         if (await this.disco.existe(destino)) {
+          const vazio = atual.tamanho === 0;
           const caminhoVersao = join('.versoes', atual.id, String(n));
-          await op.em.getRepository(Versao).insert({
-            nodeId: atual.id,
-            n,
-            tamanho: atual.tamanho,
-            sha256: atual.sha256!,
-            mtime: atual.mtime,
-            caminho: caminhoVersao,
-            criadoPor: usuario.id,
-          });
+          // O macOS e o Office criam o arquivo vazio e depois gravam: vazio não vira versão.
+          if (!vazio)
+            await op.em.getRepository(Versao).insert({
+              nodeId: atual.id,
+              n,
+              tamanho: atual.tamanho,
+              sha256: atual.sha256!,
+              mtime: atual.mtime,
+              caminho: caminhoVersao,
+              criadoPor: usuario.id,
+            });
           await this.salvarConteudo(op.em, atual, novo, mtime);
           const versao = this.disco.absoluto(caminhoVersao);
           // Sobra de uma queda de energia antes da confirmação: não há registro dela no banco.
           if (await this.disco.existe(versao)) await this.disco.apagarArquivo(versao);
           await op.substituir(destino, novo.caminho, versao);
+          if (vazio) op.aposConfirmar(() => this.disco.apagarArquivo(versao));
         } else {
           await this.salvarConteudo(op.em, atual, novo, mtime);
           await op.mover(novo.caminho, destino);
@@ -113,6 +117,15 @@ export class ConteudoService {
       atualizadoEm: new Date(),
     });
     await em.getRepository(No).save(no);
+  }
+
+  /** Muda só a data de modificação, sem criar versão. */
+  definirData(usuario: Usuario, id: string, mtime: Date): Promise<void> {
+    return this.transacao.executar(async (op) => {
+      const no = await this.arvore.obter(usuario, id, op.em);
+      await this.disco.definirData(await this.arvore.absolutoDoNo(no, op.em), mtime);
+      await op.em.getRepository(No).update(id, { mtime });
+    });
   }
 
   // ---------- versões ----------

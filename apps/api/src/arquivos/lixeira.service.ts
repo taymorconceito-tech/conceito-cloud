@@ -32,17 +32,18 @@ export class LixeiraService {
     private readonly transacao: TransacaoService,
   ) {}
 
-  excluir(usuario: Usuario, id: string, esperada?: string): Promise<void> {
+  /** Devolve o id do item na lixeira. */
+  excluir(usuario: Usuario, id: string, esperada?: string): Promise<string> {
     return this.transacao.executar(async (op) => {
       const no = await this.arvore.obter(usuario, id, op.em);
       if (esperada !== undefined && no.etag !== esperada) {
         throw new ErroApp(412, 'mudou_no_servidor', 'O arquivo mudou no servidor');
       }
-      await this.excluirNo(op, no, usuario.id);
+      return this.excluirNo(op, no, usuario.id);
     });
   }
 
-  async excluirNo(op: Operacao, no: No, autor: string | null): Promise<void> {
+  async excluirNo(op: Operacao, no: No, autor: string | null): Promise<string> {
     const caminhoOriginal = await this.arvore.caminho(no.id, op.em);
     const de = await this.arvore.absolutoDoNo(no, op.em);
     const id = randomUUID();
@@ -59,6 +60,7 @@ export class LixeiraService {
     await op.criarPasta(this.disco.absoluto('.lixeira', id));
     await op.mover(de, this.disco.absoluto(caminho));
     await op.registrar(no, 'delete', caminhoOriginal);
+    return id;
   }
 
   async marcarExcluidos(op: Operacao, id: string): Promise<void> {

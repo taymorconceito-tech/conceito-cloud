@@ -9,7 +9,9 @@ import { FiltroDeErros } from './comum/erros.js';
 import type { Ambiente } from './config/ambiente.js';
 import { AMBIENTE, ConfiguracaoModule } from './config/configuracao.module.js';
 import { opcoesDeLog } from './config/logs.js';
+import { LinksModule } from './links/links.module.js';
 import { SaudeController } from './saude/saude.controller.js';
+import { WebdavModule } from './webdav/webdav.module.js';
 
 @Module({
   imports: [
@@ -21,6 +23,8 @@ import { SaudeController } from './saude/saude.controller.js';
     TypeOrmModule.forRootAsync({ inject: [AMBIENTE], useFactory: opcoesDoBanco }),
     AcessoModule,
     ArquivosModule,
+    WebdavModule,
+    LinksModule,
   ],
   controllers: [SaudeController],
   providers: [{ provide: APP_FILTER, useClass: FiltroDeErros }],
