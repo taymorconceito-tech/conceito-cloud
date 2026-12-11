@@ -8,13 +8,13 @@
 **Kanban:** https://claude.ai/artifact/6kMSXbum9GPA2XpWKj7Qwh (artifact 2e8b45a7-96cd-44bb-b6c3-af83504e6030, coleção `cards`, documentos `p01` a `p47`, campo `status`: backlog/todo/doing/review/done). Atualizar os cartões a cada etapa. Substitui o quadro antigo (905d9696-1c85-47ec-afdf-94ade13ad65b), inacessível nesta conta.
 
 ## Etapa atual
-4. Implementação (Fase 2). M4 em andamento: passos 29 (WebDAV), 30 (links temporários) e 31 (sidecar `funil`) concluídos e testados. **Próximo: M4, passo 32** (nginx de produção). Depois 33 (guia de uso).
+4. Implementação (Fase 2). M4 em andamento: passos 29 (WebDAV), 30 (links temporários), 31 (sidecar `funil`) e 32 (nginx de produção) concluídos e testados. **Próximo: M4, passo 33** (guia de uso), o último do M4. Depois M5 (programa de sincronização em Go).
 
 ### Ao retomar
 - Abrir o projeto em **uma janela só**: em 2026-12-11 duas sessões do Claude fizeram o passo 31 ao mesmo tempo e uma sobrescreveu a outra.
 - **De outro PC:** conferir com `git status -sb` se há commits locais sem `git push`; se houver, reabrir este mesmo Codespace ou pedir ao usuário o `push` antes.
-- `cd /workspaces/conceito-cloud`; se faltar `node_modules`, `npm ci`; depois `npm test` (135 testes da api, 14 da web, 6 do funil).
-- Continuar no passo 32. Mover os cartões do kanban a cada passo.
+- `cd /workspaces/conceito-cloud`; se faltar `node_modules`, `npm ci`; depois `npm test` (135 testes da api, 14 da web, 6 do funil, 9 do nginx).
+- Continuar no passo 33. Mover os cartões do kanban a cada passo.
 - Regras de sempre seguem valendo: commits locais, pequenos, imperativo, **sem assinatura de IA**; **não dar `git push`** sem o usuário pedir; não instalar pacote fora do plano sem perguntar; segredos nunca no Git.
 
 ## Etapas
@@ -60,6 +60,7 @@
 - [x] 29. WebDAV em /dav (OPTIONS/PROPFIND/PROPPATCH/GET/HEAD/PUT/DELETE/MKCOL/COPY/MOVE/LOCK/UNLOCK)
 - [x] 30. Links temporários /s/<token> (24 h, máx. 7 dias, senha opcional, revogar, pasta em zip)
 - [x] 31. Sidecar `funil` (deploy/funil): liga o Funnel com link ativo, desliga sem nenhum
+- [x] 32. nginx de produção (deploy/nginx): `:80` completo, `:8443` só `/s/<token>`
 
 ## Versões conferidas na instalação (2026-12-11)
 - Mudaram de versão principal desde o plano, usamos a atual: react-router 8, firebase (web) 13, vite-plugin-pwa 2.
@@ -86,6 +87,9 @@
 - Links temporários `/s/<token>`: token só no URL, nunca no banco (guardamos o hash). 24 h por padrão, máximo `LINK_MAX_DIAS` (7). Senha opcional via HMAC + cookie por link. Pasta baixa como zip em streaming (`archiver`). Expirado → 410; revogado/excluído/dono inativo → 404; senha errada → limite (429). Mover item para outro espaço revoga o link.
 - `/internal/links/ativos` só responde pela rede interna do compose (trust proxy); o sidecar `funil` liga/desliga o Funnel por ele.
 - `funil`: script `sh` na imagem oficial do Tailscale, consulta a cada 60 s (um link novo pode levar até 1 min para abrir de fora). Desliga também se a API falhar 3 vezes seguidas ou se o serviço for parado. Está no perfil `tailscale` do compose até o passo 44 criar o serviço `tailscale`, que deve expor o socket em `/var/run/tailscale/tailscaled.sock` no volume `tailscale-socket`. O CLI 1.104.7 aceita `http://web:8443` como destino.
+- nginx: serviço `web` no compose, no host só em `127.0.0.1:8080`. Na 8443 o caminho é remontado a partir do que a expressão aceitou, e `/internal` dá 404 nas duas portas. O nginx não registra acessos (a api já registra, sem o token dos links).
+- CSP da interface: só libera o próprio site, mais Google/Firebase para o login. Recurso externo novo na web exige mudar `deploy/nginx/interface.inc.template`. Trocar os valores `VITE_FIREBASE_*` exige refazer a imagem (`docker compose up -d --build`).
+- Prova em 2026-12-11 com as imagens de produção: login de emergência, WebDAV (envio de 60 MB e MOVE), link baixado pela 8443, api recriada com outro IP, e a interface no Chrome sem tela (imagem, PDF, PWA) sem bloqueio da CSP. Para repetir no Codespace: `chromedp/headless-shell` em Docker.
 - `LINKS_URL` e `LINK_MAX_DIAS` agora chegam à api pelo compose e estão no `.env.example`.
 - `archiver` 8 adicionado ao plano (download de pasta em zip, no servidor e nos links). `overrides` na raiz fixa `minimatch ^11` (vinha de `readdir-glob` do archiver). `npm audit`: 0 em produção.
 
@@ -95,7 +99,7 @@
 - Login com o Firebase real, inclusive na PWA instalada no celular (o login por redirecionamento pode ser barrado por alguns navegadores).
 
 ## Kanban: cartões a mover
-- Nada pendente em 2026-12-11: o quadro novo já nasceu com os passos 1–30 em `done` e o 31 em `doing`; depois o 31 foi para `done` e o 32 para `doing`.
+- Nada pendente em 2026-12-11: o quadro novo já nasceu com os passos 1–30 em `done` e o 31 em `doing`; depois o 31 e o 32 foram para `done` e o 33 para `doing`.
 
 ## Decisões
 - Não usar o Nextcloud; construir uma aplicação própria tendo Nextcloud e OpenCloud como referência.
