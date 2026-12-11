@@ -8,7 +8,8 @@
     "dev": "tsc -p tsconfig.build.json && (tsc -p tsconfig.build.json --watch --preserveWatchOutput & node --watch-path=dist --enable-source-maps dist/main.js)",
     "start": "node --enable-source-maps dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "NODE_OPTIONS=--experimental-vm-modules jest --passWithNoTests"
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest",
+    "pretest": "docker compose --progress quiet -f ../../docker-compose.test.yml up -d --wait"
   },
   "dependencies": {
     "@conceito/shared": "0.1.0",
