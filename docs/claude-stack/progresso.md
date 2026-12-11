@@ -8,7 +8,7 @@
 **Kanban:** https://claude.ai/artifact/Jpxcf5WMGymyHszc6E2tNN (artifact 905d9696-1c85-47ec-afdf-94ade13ad65b, coleção `cards`, colunas backlog/todo/doing/review/done). Atualizar os cartões a cada etapa.
 
 ## Etapa atual
-3. Plano: escrito, aguardando a aprovação final da Fase 1.
+3. Plano: escrito. A aprovação final será dada no Codespace pela mensagem de CONTINUAR.md; a Fase 2 começa no M0, passo 1.
 
 ## Etapas
 - [x] 0. Setup
