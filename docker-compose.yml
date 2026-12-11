@@ -32,6 +32,8 @@ services:
       VERSOES_DIAS: ${VERSOES_DIAS:-30}
       LIXEIRA_DIAS: ${LIXEIRA_DIAS:-30}
       EMERGENCIA_SENHA_HASH: ${EMERGENCIA_SENHA_HASH:-}
+      LINKS_URL: ${LINKS_URL:-}
+      LINK_MAX_DIAS: ${LINK_MAX_DIAS:-7}
     volumes: ['${DATA_DIR:-./dados}:/dados']
     depends_on: { db: { condition: service_healthy } }
     healthcheck:
@@ -41,5 +43,23 @@ services:
       retries: 5
     restart: unless-stopped
 
+  # Liga o Tailscale Funnel (porta 8443) só enquanto houver link ativo.
+  # O perfil deixa o serviço fora do desenvolvimento, onde não há Tailscale.
+  funil:
+    image: tailscale/tailscale:stable
+    profiles: [tailscale]
+    init: true
+    entrypoint: ['sh', '/funil.sh']
+    volumes:
+      - ./deploy/funil/funil.sh:/funil.sh:ro
+      - tailscale-socket:/var/run/tailscale
+    depends_on: { api: { condition: service_healthy } }
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    stop_grace_period: 40s
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  tailscale-socket:
