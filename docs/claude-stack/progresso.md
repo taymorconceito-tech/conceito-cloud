@@ -29,10 +29,11 @@
 - Caminho A: servidor e interface web próprios, celular via PWA, pasta no PC via WebDAV. App de sincronização próprio fica para a v2.
 - Hospedagem: local durante o desenvolvimento; depois um mini PC da empresa.
 - Escopo: v1 + v2 juntas (programa de sincronização próprio para Windows + histórico de versões).
+- ADR 0001: NestJS 12 + React (Vite, TS) no servidor e na web; programa de sincronização em Go. Equipe sabe TypeScript. WebDAV escrito por nós.
 - Login com Google (OAuth/OIDC) com lista de e-mails autorizados; acesso de emergência local e senhas de app para WebDAV e sincronização.
 
 ## Premissas
 - Ver docs/claude-stack/ideia-2026-12-11-conceito-cloud.md (aprovado).
 
 ## Pendências
-- Ambiente local: Python não instalado; symlinks indisponíveis (sem Modo de Desenvolvedor). Os scripts bin/ do claude-stack (modo-auto, dev-auto) dependem de Python.
+- Ambiente local: Node.js e Go não instalados (necessários para a stack). Python não instalado; symlinks indisponíveis (sem Modo de Desenvolvedor). Os scripts bin/ do claude-stack (modo-auto, dev-auto) dependem de Python.
