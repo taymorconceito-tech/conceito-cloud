@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""Marca, na sessão atual, um desenvolvimento já autorizado pelo usuário.
+
+  dev-auto inicio "objetivo"   o Claude segue até o fim, sem parar para perguntar
+  dev-auto bloqueio "motivo"   libera a parada: só o usuário pode resolver
+  dev-auto fim                 terminou
+
+O hook continuar.py lê esses comandos no histórico da própria sessão. Por isso
+outras sessões abertas no mesmo projeto não são afetadas. Não libera nenhuma permissão.
+"""
+import sys
+
+MSG = {
+    "inicio": "Desenvolvimento autorizado: seguir até o fim sem parar para perguntar.",
+    "bloqueio": "Bloqueio registrado: explique ao usuário o que precisa dele.",
+    "fim": "Desenvolvimento concluído.",
+}
+args = sys.argv[1:]
+if not args or args[0] not in MSG or (args[0] != "fim" and not " ".join(args[1:]).strip()):
+    sys.exit(__doc__)
+print(MSG[args[0]])

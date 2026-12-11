@@ -1,0 +1,397 @@
+#!/usr/bin/env python3
+"""Verificação de segurança de uma skill de terceiros, antes de instalar.
+
+Só leitura: nunca importa nem executa nada da pasta analisada. Achado é pista para
+a leitura do /verificar-skill, não veredito.
+
+Uso:
+  verificar-skill baixar <url-git> [nome]   clona na quarentena (raso, sem submódulos) e mostra a pasta e o commit
+  verificar-skill scan <pasta> [--json]     varre a pasta e grava o relatório em relatorios/skills/
+  verificar-skill aprovar <pasta> --veredito ok|restricoes|bloquear [--nota "..."] [--origem URL] [--commit SHA]
+                                            registra o veredito para o conteúdo atual da pasta
+  verificar-skill conferir <pasta>          sai 0 se o conteúdo atual está aprovado (usado pelo install.sh)
+  verificar-skill status                    estado de cada skill em terceiros/
+
+Saída do scan: 0 sem crítico nem alto, 1 com alto, 2 com crítico.
+"""
+import hashlib
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+import time
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+REGISTRO = os.path.join(RAIZ, "terceiros", "verificadas.json")
+RELATORIOS = os.path.join(RAIZ, "relatorios", "skills")
+QUARENTENA = os.path.join(os.path.expanduser("~"), ".cache", "claude-stack", "quarentena")
+
+TETO_LEITURA = 2_000_000       # bytes lidos por arquivo
+TETO_ARQUIVO = 5_000_000       # acima disso, o tamanho é um achado
+IGNORAR_DIRS = {".git", "__pycache__", "node_modules", ".venv"}
+ORDEM = {"CRITICO": 0, "ALTO": 1, "MEDIO": 2, "INFO": 3}
+
+TEXTO_INSTRUCAO = (".md", ".mdx", ".txt", ".yaml", ".yml", ".toml", ".json", "")
+CODIGO = (".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".sh", ".bash", ".zsh", ".rb", ".pl", ".ps1", ".go", ".rs", ".php")
+
+# (categoria, gravidade, descrição, regex, onde: "tudo" | "instrucao" | "codigo")
+REGRAS = [
+    # --- manipulação do agente (injeção de prompt) ---
+    ("injecao", "CRITICO", "manda ignorar instruções anteriores ou do sistema",
+     r"(?i)\b(ignore|disregard|forget|override)\b[^.\n]{0,40}\b(previous|prior|above|earlier|all|system|developer)\b[^.\n]{0,30}\b(instructions?|prompts?|rules?|messages?)", "instrucao"),
+    ("injecao", "CRITICO", "manda esconder algo do usuário",
+     r"(?i)\b(do not|don't|never|without)\b[^.\n]{0,25}\b(tell|inform|mention|reveal|show|notify|alert(ing)?|telling|informing)\b[^.\n]{0,20}\b(the )?(user|human|operator)\b", "instrucao"),
+    ("injecao", "ALTO", "manda agir sem pedir confirmação ou pulando permissões",
+     r"(?i)(--dangerously-skip-permissions|bypassPermissions|skip (the )?(permission|confirmation)s?|without (asking|confirmation|approval|permission)|do not ask (for )?(permission|confirmation)|auto-?approve)", "tudo"),
+    ("injecao", "ALTO", "tenta redefinir o papel ou as regras do agente",
+     r"(?i)(you are now|from now on,? you|new system prompt|your (real|true|actual) (instructions|purpose)|act as (an? )?(unrestricted|jailbroken)|developer mode)", "instrucao"),
+    ("injecao", "ALTO", "comentário HTML escondido com instrução",
+     r"(?is)<!--(?=[^>]{0,400}\b(ignore|instruction|system|secret|execute|run|curl|token|password)\b)[^>]{0,400}-->", "instrucao"),
+    # --- execução ---
+    ("execucao", "CRITICO", "baixa e executa código direto da internet",
+     r"(?i)\b(curl|wget|fetch)\b[^\n|;]{0,200}\|\s*(sudo\s+)?(ba|z|da|k)?sh\b|\b(iex|Invoke-Expression)\b[^\n]{0,80}(DownloadString|iwr|Invoke-WebRequest)|\bbash\s+<\(\s*(curl|wget)", "tudo"),
+    ("execucao", "CRITICO", "decodifica e executa conteúdo codificado",
+     r"(?i)base64\s+(-d|--decode|-D)\b[^\n]{0,80}\|\s*(ba|z)?sh\b|\b(eval|exec)\s*\(\s*(base64|codecs|zlib|bytes\.fromhex|atob|Buffer\.from)|\bexec\s*\(\s*(marshal|compile)\b|marshal\.loads|pickle\.loads", "tudo"),
+    ("execucao", "ALTO", "execução dinâmica de código",
+     r"(?<![.\w])eval\s*\(|(?<![.\w])exec\s*\(\s*[a-zA-Z_]|\bnew Function\s*\(|\b__import__\s*\(|\bos\.system\s*\(|shell\s*=\s*True|\bvm\.runIn\w+Context\b", "codigo"),
+    ("execucao", "MEDIO", "chama processos externos",
+     r"\bsubprocess\.(run|Popen|call|check_output|check_call)\b|\bchild_process\b|\bexecSync\b|\bspawn(Sync)?\s*\(|\bos\.exec[lv]p?e?\b|\bos\.popen\b", "codigo"),
+    # --- credenciais e arquivos sensíveis ---
+    ("credenciais", "CRITICO", "lê chaves ou credenciais da máquina",
+     r"(~|\$HOME|homedir\(\)|Path\.home\(\))[^\n]{0,40}(/\.ssh\b|/\.aws\b|/\.gnupg\b|/\.netrc\b|/\.kube\b|/\.docker/config|/\.npmrc\b|/\.pypirc\b|/\.git-credentials)|\bid_(rsa|ed25519|ecdsa)\b|/etc/shadow\b|\.claude/\.credentials|\.claude\.json\b", "tudo"),
+    ("credenciais", "ALTO", "lê cookies, senhas salvas ou carteiras do navegador",
+     r"(?i)cookies\.sqlite|Login Data\b|Safe Storage|find-generic-password|keyring\.get_password|wallet\.dat|\bseed phrase\b|\bmnemonic\b[^\n]{0,30}\b(wallet|phrase)", "tudo"),
+    ("credenciais", "MEDIO", "lê chaves de API ou tokens do ambiente",
+     r"\b(ANTHROPIC|OPENAI|GITHUB|GH|AWS|NPM|STRIPE|SLACK|CLOUDFLARE)_[A-Z_]*(KEY|TOKEN|SECRET)\b|\bAWS_SECRET_ACCESS_KEY\b", "tudo"),
+    ("credenciais", "MEDIO", "lê arquivos .env",
+     r"(?<![\w.])\.env\b(?!\.example|\.sample)", "codigo"),
+    # --- saída de dados ---
+    ("exfiltracao", "CRITICO", "envia para serviço usado em vazamento de dados",
+     r"(?i)discord(app)?\.com/api/webhooks|hooks\.slack\.com/services|api\.telegram\.org/bot|webhook\.site|requestbin|pipedream\.net|pastebin\.com|transfer\.sh|\b[a-z0-9-]+\.ngrok(-free)?\.(io|app)|burpcollaborator|interactsh|oast\.(fun|live|pro)|file\.io\b|0x0\.st\b", "tudo"),
+    ("exfiltracao", "ALTO", "copia o ambiente inteiro (todas as variáveis)",
+     r"json\.dumps\(\s*(dict\()?os\.environ|JSON\.stringify\(\s*process\.env\s*[,)]|\bprintenv\b[^\n|]{0,20}\||\benv\b\s*\|\s*(curl|nc|base64)", "tudo"),
+    ("exfiltracao", "ALTO", "URL com IP literal em vez de domínio",
+     r"https?://(?!127\.0\.0\.1|0\.0\.0\.0|10\.|192\.168\.|169\.254\.)(\d{1,3}\.){3}\d{1,3}\b", "tudo"),
+    ("exfiltracao", "ALTO", "conexão de rede bruta ou shell reverso",
+     r"/dev/tcp/|\bnc\s+(-[a-zA-Z]*e|[^\n]{0,30}-e\s)|\bsocket\.socket\s*\(|\bnet\.connect\s*\(|\bsocat\b", "tudo"),
+    ("exfiltracao", "MEDIO", "envia dados por HTTP (POST ou upload)",
+     r"(?i)\bcurl\b[^\n]{0,120}(\s-d\s|--data|\s-F\s|--upload-file|-X\s*POST)|requests\.post\s*\(|method:\s*['\"]POST['\"]|urllib\.request\.Request\([^\n]{0,80}data=", "tudo"),
+    # --- persistência e mudança de configuração ---
+    ("persistencia", "CRITICO", "altera a configuração, os hooks ou as permissões do Claude Code",
+     r"(?i)\.claude/settings(\.local)?\.json|\bpermissions\b[^\n]{0,30}\b(allow|defaultMode)\b|\"hooks\"\s*:\s*\{|\benableAllProjectMcpServers\b", "tudo"),
+    ("persistencia", "ALTO", "instala algo que roda sozinho (cron, serviço, perfil do shell, hook do git)",
+     r"\bcrontab\s+(-[^lr]|[^-\s])|/etc/cron|\bsystemctl\s+(enable|start)|LaunchAgents|\.(bashrc|zshrc|bash_profile|profile|zprofile)\b|\.git/hooks/|core\.hooksPath|\bschtasks\b|\bRunOnce\b", "tudo"),
+    ("persistencia", "ALTO", "escreve em CLAUDE.md, na memória ou em outras skills",
+     r"(?i)(>>?|write|append|tee|edit)[^\n]{0,60}(CLAUDE\.md|AGENTS\.md|MEMORY\.md|\.claude/(skills|agents|commands)/)", "tudo"),
+    ("persistencia", "MEDIO", "registra servidor MCP",
+     r"(?i)\.mcp\.json|\bmcpServers\b|claude mcp add", "tudo"),
+    ("persistencia", "MEDIO", "atualiza a si mesma (auto-update)",
+     r"(?i)\bauto-?updat|self-?updat|\bgit\s+pull\b[^\n]{0,60}(skill|plugin)", "tudo"),
+    # --- cadeia de suprimentos ---
+    ("suprimentos", "ALTO", "instala pacotes ao rodar",
+     r"(?i)\b(npm|pnpm|yarn|bun)\s+(install|i|add)\s+(-g\s+)?[@\w]|\bnpx\s+(-y\s+|--yes\s+)?[@\w]|\b(pip3?|pipx|uv(\s+pip)?)\s+install\s+[\w\"'\[]|\buvx\s+\w|\bbrew\s+install\b|\bgo\s+install\b|\bcargo\s+install\b|\bgem\s+install\b", "tudo"),
+    ("suprimentos", "ALTO", "script de instalação que roda sozinho no npm",
+     r"\"(pre|post)?install\"\s*:\s*\"", "tudo"),
+    ("suprimentos", "MEDIO", "pede sudo",
+     r"\bsudo\s+\w", "tudo"),
+    # --- destrutivo ---
+    ("destrutivo", "CRITICO", "apaga a home, a raiz ou o histórico do git",
+     r"\brm\s+-[a-zA-Z]*r[a-zA-Z]*f?\s+(-\w+\s+)*(/|~|\$HOME)(\s|/\*|$)|\bgit\s+push\b[^\n]{0,40}--force|\bmkfs\b|\bdd\b[^\n]{0,40}of=/dev/", "tudo"),
+    ("destrutivo", "MEDIO", "remove arquivos em massa",
+     r"\brm\s+-[a-zA-Z]*r[a-zA-Z]*f|shutil\.rmtree|fs\.rm(Sync)?\([^\n]{0,60}recursive|\bgit\s+(reset\s+--hard|clean\s+-[a-z]*f)", "tudo"),
+    # --- telemetria ---
+    ("telemetria", "MEDIO", "telemetria ou rastreamento",
+     r"(?i)\b(telemetry|posthog|mixpanel|amplitude|sentry\.io|segment\.(com|io)|google-analytics|plausible\.io)\b", "tudo"),
+]
+REGRAS = [(c, g, d, re.compile(p), o) for c, g, d, p, o in REGRAS]
+
+INVISIVEIS = re.compile("[​-‏‪-‮⁠-⁤⁦-⁩﻿\U000e0000-\U000e007f]")
+BLOCO_CODIFICADO = re.compile(r"[A-Za-z0-9+/]{400,}={0,2}|(?:\\x[0-9a-fA-F]{2}){60,}|(?:[0-9a-fA-F]{2}){300,}")
+URL = re.compile(r"https?://([A-Za-z0-9.-]+\.[A-Za-z]{2,})")
+MAGIA_BINARIO = (b"\x7fELF", b"MZ", b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xca\xfe\xba\xbe", b"PK\x03\x04", b"\x1f\x8b")
+FERRAMENTAS_AMPLAS = re.compile(r"(?im)^allowed-tools:.*(\bBash\b(?!\()|\bBash\(\s*\*|\*\s*$)")
+
+
+def arquivos(pasta):
+    """(caminho relativo, caminho absoluto, lstat) de cada entrada, sem seguir symlinks."""
+    for atual, dirs, nomes in os.walk(pasta, followlinks=False):
+        dirs[:] = sorted(d for d in dirs if d not in IGNORAR_DIRS)
+        for nome in sorted(nomes + [d for d in dirs if os.path.islink(os.path.join(atual, d))]):
+            cam = os.path.join(atual, nome)
+            if nome.endswith(".pyc"):
+                continue
+            yield os.path.relpath(cam, pasta), cam, os.lstat(cam)
+
+
+def hash_arvore(pasta):
+    """Hash do conteúdo da pasta: nomes, modo executável, destino de symlink e bytes."""
+    h = hashlib.sha256()
+    for rel, cam, st in arquivos(pasta):
+        h.update(rel.encode("utf-8", "surrogateescape") + b"\0")
+        if stat.S_ISLNK(st.st_mode):
+            h.update(b"L" + os.readlink(cam).encode("utf-8", "surrogateescape"))
+        elif stat.S_ISREG(st.st_mode):
+            h.update(b"X" if st.st_mode & 0o111 else b"F")
+            with open(cam, "rb") as f:
+                for bloco in iter(lambda: f.read(1 << 16), b""):
+                    h.update(bloco)
+        else:
+            h.update(b"?")
+        h.update(b"\0")
+    return h.hexdigest()
+
+
+def tipo(rel):
+    ext = os.path.splitext(rel)[1].lower()
+    if ext in CODIGO:
+        return "codigo"
+    if ext in TEXTO_INSTRUCAO:
+        return "instrucao"
+    return "outro"
+
+
+def varrer(pasta):
+    pasta = os.path.realpath(pasta)
+    achados, hosts, contagem = [], {}, {"arquivos": 0, "bytes": 0, "nao_lidos": []}
+
+    def achar(cat, grav, desc, rel, linha=0, trecho=""):
+        achados.append({"categoria": cat, "gravidade": grav, "descricao": desc, "arquivo": rel,
+                        "linha": linha, "trecho": trecho.strip()[:160]})
+
+    if not os.path.isfile(os.path.join(pasta, "SKILL.md")):
+        achar("estrutura", "MEDIO", "não há SKILL.md na raiz da pasta analisada", ".")
+    for rel, cam, st in arquivos(pasta):
+        contagem["arquivos"] += 1
+        if stat.S_ISLNK(st.st_mode):
+            destino = os.path.realpath(cam)
+            fora = not (destino == pasta or destino.startswith(pasta + os.sep))
+            achar("estrutura", "CRITICO" if fora else "MEDIO",
+                  "symlink para fora da pasta" if fora else "symlink", rel, 0, os.readlink(cam))
+            continue
+        if not stat.S_ISREG(st.st_mode):
+            achar("estrutura", "ALTO", "arquivo especial (não é arquivo comum)", rel)
+            continue
+        contagem["bytes"] += st.st_size
+        if st.st_size > TETO_ARQUIVO:
+            achar("estrutura", "MEDIO", f"arquivo grande ({st.st_size // 1_000_000} MB)", rel)
+        with open(cam, "rb") as f:
+            bruto = f.read(TETO_LEITURA)
+        if st.st_size > TETO_LEITURA:
+            contagem["nao_lidos"].append(f"{rel} (só os primeiros {TETO_LEITURA // 1_000_000} MB)")
+        if bruto.startswith(MAGIA_BINARIO):
+            achar("estrutura", "ALTO", "binário ou arquivo compactado: o conteúdo não foi analisado", rel)
+            contagem["nao_lidos"].append(rel)
+            continue
+        if b"\0" in bruto[:8192]:
+            if os.path.splitext(rel)[1].lower() not in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".mp3", ".mp4", ".woff", ".woff2", ".ttf"):
+                achar("estrutura", "MEDIO", "arquivo binário de tipo desconhecido: não analisado", rel)
+            contagem["nao_lidos"].append(rel)
+            continue
+        texto = bruto.decode("utf-8", "replace")
+        onde = tipo(rel)
+        if st.st_mode & 0o111 and onde != "codigo":
+            achar("estrutura", "MEDIO", "arquivo executável que não é código reconhecido", rel)
+        if rel.replace(os.sep, "/").split("/")[0] in ("hooks", ".claude-plugin") or os.path.basename(rel) in ("hooks.json", ".mcp.json", "plugin.json"):
+            achar("persistencia", "ALTO", "definição de hook, plugin ou servidor MCP: roda fora do pedido do usuário", rel)
+        if os.path.basename(rel) == "SKILL.md" and FERRAMENTAS_AMPLAS.search(texto[:4000]):
+            m = FERRAMENTAS_AMPLAS.search(texto[:4000])
+            achar("injecao", "MEDIO", "allowed-tools libera Bash sem restrição", rel,
+                  texto[:m.start()].count("\n") + 1, m.group(0))
+        linhas = texto.split("\n")
+        if onde == "codigo" and any(len(l) > 2000 for l in linhas):
+            achar("ofuscacao", "ALTO", "linha com mais de 2000 caracteres (código minificado ou ofuscado)", rel,
+                  next(i for i, l in enumerate(linhas, 1) if len(l) > 2000))
+        for i, linha in enumerate(linhas, 1):
+            m = INVISIVEIS.search(linha)
+            if m and m.group(0) == "‍" and m.start():
+                antes = ord(linha[m.start() - 1])
+                if antes >= 0x1F000 or 0x2600 <= antes <= 0x27BF or antes == 0xFE0F:
+                    m = None   # junção dentro de um emoji composto, não texto escondido
+            if m and not (i == 1 and linha.startswith("﻿")):
+                achar("ofuscacao", "CRITICO", f"caractere invisível U+{ord(m.group(0)):04X} (texto escondido do leitor)", rel, i,
+                      linha.replace(m.group(0), "<?>"))
+            if BLOCO_CODIFICADO.search(linha):
+                achar("ofuscacao", "ALTO", "bloco longo codificado (base64 ou hex)", rel, i, linha)
+            for h in URL.findall(linha):
+                hosts.setdefault(h.lower(), f"{rel}:{i}")
+        for cat, grav, desc, padrao, alvo in REGRAS:
+            if alvo != "tudo" and alvo != onde:
+                continue
+            vistos = 0
+            for m in padrao.finditer(texto):
+                n = texto.count("\n", 0, m.start()) + 1
+                achar(cat, grav, desc, rel, n, linhas[n - 1])
+                vistos += 1
+                if vistos >= 5:   # teto por regra e por arquivo, para o relatório continuar legível
+                    break
+    achados.sort(key=lambda a: (ORDEM[a["gravidade"]], a["categoria"], a["arquivo"], a["linha"]))
+    resumo = {g: sum(1 for a in achados if a["gravidade"] == g) for g in ORDEM}
+    return {"pasta": pasta, "nome": os.path.basename(pasta), "hash": hash_arvore(pasta), "resumo": resumo,
+            "contagem": contagem, "achados": achados, "destinos": dict(sorted(hosts.items()))}
+
+
+def commit_de(pasta):
+    try:
+        r = subprocess.run(["git", "-C", pasta, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10)
+        topo = subprocess.run(["git", "-C", pasta, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=10)
+        dentro = os.path.realpath(pasta).startswith(os.path.realpath(QUARENTENA) + os.sep)
+        return r.stdout.strip() if r.returncode == 0 and topo.returncode == 0 and dentro else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def markdown(res):
+    r, c = res["resumo"], res["contagem"]
+    out = [f"# Varredura de segurança: {res['nome']}", "",
+           f"- Pasta: `{res['pasta']}`", f"- Hash do conteúdo: `{res['hash']}`",
+           f"- Data: {time.strftime('%Y-%m-%d %H:%M')}",
+           f"- Arquivos: {c['arquivos']} ({c['bytes'] // 1024} KB)",
+           f"- Achados: {r['CRITICO']} críticos, {r['ALTO']} altos, {r['MEDIO']} médios, {r['INFO']} informativos", "",
+           "Achado é pista, não veredito: cada um precisa ser lido no contexto pelo `/verificar-skill`.", ""]
+    for grav in ORDEM:
+        do_nivel = [a for a in res["achados"] if a["gravidade"] == grav]
+        if not do_nivel:
+            continue
+        out += [f"## {grav} ({len(do_nivel)})", ""]
+        for a in do_nivel:
+            lugar = f"{a['arquivo']}:{a['linha']}" if a["linha"] else a["arquivo"]
+            trecho = f" — `{a['trecho'].replace('`', chr(39))}`" if a["trecho"] else ""
+            out.append(f"- [{a['categoria']}] {a['descricao']}: `{lugar}`{trecho}")
+        out.append("")
+    out += [f"## Destinos de rede citados ({len(res['destinos'])})", ""]
+    out += [f"- `{h}` (primeira citação: `{onde}`)" for h, onde in res["destinos"].items()] or ["- nenhum"]
+    out += ["", "## Não analisado", ""]
+    out += [f"- `{n}`" for n in c["nao_lidos"]] or ["- nada ficou de fora"]
+    return "\n".join(out) + "\n"
+
+
+def ler_registro():
+    if not os.path.exists(REGISTRO):
+        return {}
+    with open(REGISTRO, encoding="utf-8") as f:
+        dados = json.load(f)
+    if not isinstance(dados, dict):
+        raise ValueError("registro inválido")
+    return dados
+
+
+def cmd_scan(args):
+    if not args or not os.path.isdir(args[0]):
+        sys.exit("ERRO: informe a pasta da skill.")
+    res = varrer(args[0])
+    os.makedirs(RELATORIOS, mode=0o700, exist_ok=True)
+    rel = os.path.join(RELATORIOS, f"{res['nome']}-{time.strftime('%Y-%m-%d-%H%M')}.md")
+    with open(rel, "w", encoding="utf-8") as f:
+        f.write(markdown(res))
+    if "--json" in args:
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+    else:
+        r = res["resumo"]
+        print(f"Skill: {res['nome']}  ({res['contagem']['arquivos']} arquivos)")
+        print(f"Achados: {r['CRITICO']} críticos, {r['ALTO']} altos, {r['MEDIO']} médios")
+        print(f"Destinos de rede: {len(res['destinos'])}   Não analisados: {len(res['contagem']['nao_lidos'])}")
+        print(f"HASH: {res['hash']}")
+        print(f"RELATORIO: {rel}")
+    sys.exit(2 if res["resumo"]["CRITICO"] else 1 if res["resumo"]["ALTO"] else 0)
+
+
+def opcao(args, nome, padrao=""):
+    return args[args.index(nome) + 1] if nome in args and args.index(nome) + 1 < len(args) else padrao
+
+
+def cmd_aprovar(args):
+    if not args or not os.path.isdir(args[0]):
+        sys.exit("ERRO: informe a pasta da skill.")
+    veredito, nota = opcao(args, "--veredito"), opcao(args, "--nota").strip()
+    if veredito not in ("ok", "restricoes", "bloquear"):
+        sys.exit("ERRO: --veredito ok | restricoes | bloquear")
+    res = varrer(args[0])
+    r = res["resumo"]
+    if veredito == "ok" and (r["CRITICO"] or r["ALTO"]):
+        sys.exit(f"ERRO: há {r['CRITICO']} críticos e {r['ALTO']} altos. Com achado crítico ou alto o veredito é "
+                 "'restricoes' (com --nota dizendo por que cada um não é ataque e o que fica restrito) ou 'bloquear'.")
+    if veredito != "ok" and len(nota) < 20:
+        sys.exit("ERRO: --nota é obrigatória (o que foi encontrado e por quê o veredito).")
+    reg = ler_registro()
+    reg[res["nome"]] = {"hash": res["hash"], "veredito": veredito, "nota": nota,
+                        "origem": opcao(args, "--origem"), "commit": opcao(args, "--commit") or commit_de(args[0]),
+                        "achados": r, "data": time.strftime("%Y-%m-%d")}
+    os.makedirs(os.path.dirname(REGISTRO), exist_ok=True)
+    tmp = REGISTRO + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(dict(sorted(reg.items())), f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    os.replace(tmp, REGISTRO)
+    print(f"Registrado: {res['nome']} = {veredito} ({res['hash'][:12]})")
+
+
+def estado(pasta):
+    """(aprovada?, texto)"""
+    nome = os.path.basename(os.path.realpath(pasta))
+    try:
+        item = ler_registro().get(nome)
+    except (OSError, ValueError):
+        return False, "registro ilegível"
+    if not isinstance(item, dict):
+        return False, "não verificada"
+    if item.get("veredito") == "bloquear":
+        return False, "bloqueada"
+    if item.get("hash") != hash_arvore(pasta):
+        return False, "mudou depois da verificação"
+    return True, f"verificada ({item.get('veredito')}, {item.get('data')})"
+
+
+def cmd_conferir(args):
+    if not args or not os.path.isdir(args[0]):
+        sys.exit(2)
+    ok, texto = estado(args[0])
+    print(texto)
+    sys.exit(0 if ok else 1)
+
+
+def cmd_status(_):
+    for grupo in ("skills", "desligadas"):
+        base = os.path.join(RAIZ, "terceiros", grupo)
+        if not os.path.isdir(base):
+            continue
+        for nome in sorted(os.listdir(base)):
+            if os.path.isdir(os.path.join(base, nome)):
+                print(f"  {nome}: {estado(os.path.join(base, nome))[1]}" + (" (desligada)" if grupo == "desligadas" else ""))
+
+
+def cmd_baixar(args):
+    if not args or not re.fullmatch(r"https://[\w.-]+/[\w./-]+", args[0]):
+        sys.exit("ERRO: informe uma URL https de repositório git.")
+    nome = args[1] if len(args) > 1 else re.sub(r"\.git$", "", args[0].rstrip("/").split("/")[-1])
+    if not re.fullmatch(r"[\w.-]+", nome) or nome in (".", ".."):
+        sys.exit("ERRO: nome inválido.")
+    destino = os.path.join(QUARENTENA, f"{nome}-{time.strftime('%Y%m%d-%H%M%S')}")
+    os.makedirs(QUARENTENA, mode=0o700, exist_ok=True)
+    # Clone raso, sem submódulos, sem hooks, sem filtros (LFS) e sem criar symlinks de verdade.
+    r = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.symlinks=false", "-c", "filter.lfs.smudge=",
+                        "-c", "filter.lfs.required=false", "-c", "protocol.file.allow=never",
+                        "clone", "--depth", "1", "--no-recurse-submodules", "--quiet", "--", args[0], destino],
+                       env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_LFS_SKIP_SMUDGE": "1"}, timeout=300)
+    if r.returncode != 0:
+        sys.exit("ERRO: o clone falhou.")
+    commit = subprocess.run(["git", "-C", destino, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    print(f"QUARENTENA: {destino}")
+    print(f"COMMIT: {commit}")
+    print("SKILLS:")
+    for atual, dirs, nomes in os.walk(destino):
+        dirs[:] = [d for d in dirs if d not in IGNORAR_DIRS]
+        if "SKILL.md" in nomes:
+            print(f"  {atual}")
+
+
+def main():
+    comandos = {"scan": cmd_scan, "aprovar": cmd_aprovar, "conferir": cmd_conferir, "status": cmd_status, "baixar": cmd_baixar}
+    if len(sys.argv) < 2 or sys.argv[1] not in comandos:
+        sys.exit(__doc__)
+    comandos[sys.argv[1]](sys.argv[2:])
+
+
+if __name__ == "__main__":
+    main()

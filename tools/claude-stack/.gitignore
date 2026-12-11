@@ -1,0 +1,5 @@
+.estado/
+upstream/
+relatorios/
+__pycache__/
+*.pyc

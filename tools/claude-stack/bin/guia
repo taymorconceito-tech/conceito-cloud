@@ -1,0 +1,356 @@
+#!/usr/bin/env python3
+"""Guia do claude-stack: mostra como tudo funciona, no terminal e numa página HTML.
+
+Uso: bin/guia              resumo no terminal + gera e abre o HTML
+     bin/guia --sem-abrir  só gera o HTML
+     bin/guia --texto      só o resumo no terminal
+
+Lê o estado real desta pasta (skills, hooks registrados, regras do guarda, aliases).
+Sem rede. O HTML é gerado em .estado/guia.html e não carrega nada da internet.
+"""
+import html
+import importlib.util
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HOME = os.path.expanduser("~")
+CLAUDE = os.path.join(HOME, ".claude")
+LINK = os.path.join(CLAUDE, "claude-stack")
+SKILLS_DIR = os.path.join(CLAUDE, "skills")
+SETTINGS = os.path.join(CLAUDE, "settings.json")
+EST = os.path.join(RAIZ, ".estado")
+SAIDA = os.path.join(EST, "guia.html")
+
+HOOKS_INFO = {
+    "guarda.py": "Antes de cada Bash, WebFetch e WebSearch: bloqueia comandos catastróficos e pede confirmação para rede e comandos destrutivos.",
+    "registrador.py": "Grava cada ação em .estado/eventos.jsonl (segredos mascarados) para o painel.",
+    "lembrete.py": "No início da sessão, lembra de rodar /verificar-gstack se a última verificação passou de 7 dias.",
+}
+
+
+# ---------- coleta ----------
+
+def ler(caminho):
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def skills():
+    lista = []
+    base = os.path.join(RAIZ, "skills")
+    for nome in sorted(os.listdir(base)):
+        texto = ler(os.path.join(base, nome, "SKILL.md"))
+        if not texto:
+            continue
+        desc = ""
+        m = re.search(r'^description:\s*"?(.*?)"?\s*$', texto, re.M)
+        if m:
+            desc = m.group(1)
+        corpo = texto.split("---", 2)[-1]
+        etapas = [t.strip() for t in re.findall(r"^#{2,3}\s+(.+)$", corpo, re.M)
+                  if not t.startswith(("Regras do claude-stack", "Skills de apoio"))]
+        alvo = os.path.join(SKILLS_DIR, nome)
+        instalada = os.path.islink(alvo) and os.readlink(alvo).startswith(os.path.join(LINK, "skills"))
+        web = "## Pesquisa na internet" in texto
+        etapas = [t for t in etapas if not t.startswith("Pesquisa na internet")]
+        lista.append({"nome": nome, "desc": desc, "etapas": etapas, "instalada": instalada, "web": web})
+    return lista
+
+
+def hooks_registrados():
+    """{evento: [script, ...]} só do claude-stack."""
+    try:
+        dados = json.loads(ler(SETTINGS) or "{}")
+    except ValueError:
+        return {}
+    res = {}
+    for ev, grupos in (dados.get("hooks") or {}).items():
+        for g in grupos:
+            for h in g.get("hooks", []):
+                m = re.search(r"claude-stack/hooks/([\w.-]+)", h.get("command", ""))
+                if m:
+                    item = m.group(1) + (f" ({g['matcher']})" if g.get("matcher") else "")
+                    res.setdefault(ev, []).append(item)
+    return res
+
+
+def regras_guarda():
+    spec = importlib.util.spec_from_file_location("guarda", os.path.join(RAIZ, "hooks", "guarda.py"))
+    mod = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(mod)
+    except Exception:
+        return [], [], []
+
+    def motivos(lista):
+        vistos = []
+        for _, motivo in lista:
+            if motivo not in vistos:
+                vistos.append(motivo)
+        return vistos
+    return motivos(mod.DENY), motivos(mod.REDE), motivos(mod.DESTRUTIVO)
+
+
+def aliases():
+    res = []
+    for linha in ler(os.path.join(HOME, ".bashrc")).splitlines():
+        m = re.match(r"\s*alias\s+([\w-]+)='([^']*claude-stack[^']*)'", linha)
+        if m:
+            res.append((m.group(1), m.group(2).replace(RAIZ, "<claude-stack>")))
+    return res
+
+
+def status():
+    cron = False
+    if shutil.which("crontab"):
+        r = subprocess.run(["crontab", "-l"], capture_output=True, text=True)
+        cron = "claude-stack: verificar-gstack" in r.stdout
+    ultima = ler(os.path.join(EST, "ultima-verificacao")).strip()
+    try:
+        ultima = time.strftime("%d/%m/%Y %H:%M", time.localtime(int(ultima)))
+    except ValueError:
+        ultima = "nunca"
+    eventos = os.path.join(EST, "eventos.jsonl")
+    n_eventos = 0
+    if os.path.exists(eventos):
+        with open(eventos, "rb") as f:
+            n_eventos = sum(1 for _ in f)
+    return {
+        "link": os.path.islink(LINK),
+        "cron": cron,
+        "ultima": ultima,
+        "eventos": n_eventos,
+        "rede_livre": os.environ.get("CLAUDE_STACK_REDE") == "livre",
+    }
+
+
+# ---------- terminal ----------
+
+def resumo_texto(sk, hk, guarda, al, st):
+    ok = lambda b: "ok" if b else "não"
+    print("claude-stack: skills e hooks locais para o Claude Code\n")
+    print(f"Instalado: {ok(st['link'])}   Hooks: {sum(len(v) for v in hk.values())}   "
+          f"Cron: {ok(st['cron'])}   Última verificação do gstack: {st['ultima']}\n")
+    print("Skills (digite no Claude Code):")
+    largura = max(len(s["nome"]) for s in sk) + 2
+    for s in sk:
+        marca = " " if s["instalada"] else "!"
+        curta = s["desc"].split(". ")[0] + (" [web]" if s["web"] else "")
+        print(f" {marca} /{s['nome']:<{largura}}{curta}")
+    print("   [web] = pode pesquisar na internet (consultas genéricas, sem dados do projeto)")
+    print("\nHooks (rodam sozinhos):")
+    for nome, txt in HOOKS_INFO.items():
+        print(f"   {nome:<16}{txt}")
+    deny, rede, destr = guarda
+    print(f"\nGuarda: bloqueia {len(deny)} tipos de comando, pergunta antes de {len(rede)} tipos de rede "
+          f"e {len(destr)} destrutivos.")
+    if al:
+        print("\nAliases:")
+        for nome, cmd in al:
+            print(f"   {nome:<8}{cmd}")
+    print("\nPainel ao vivo: ~/.claude/claude-stack/bin/painel  ->  http://127.0.0.1:7788")
+    if any(not s["instalada"] for s in sk):
+        print("\n! = skill não instalada. Rode o instalador com --hooks.")
+
+
+# ---------- HTML ----------
+
+e = html.escape
+
+CSS = """
+:root{--bg:#f7f7f5;--card:#fff;--ink:#1c1c1a;--muted:#6b6b66;--line:#e3e2dd;--accent:#c2410c;--accent-soft:#fdeee6;
+--ok:#15803d;--ok-soft:#e7f5ec;--warn:#b45309;--warn-soft:#fdf3e1;--bad:#b91c1c;--bad-soft:#fdeaea;--code:#f0efea}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161615;--card:#1f1f1d;--ink:#ecebe6;--muted:#a3a29b;
+--line:#33332f;--accent:#fb923c;--accent-soft:#3a2416;--ok:#4ade80;--ok-soft:#173222;--warn:#fbbf24;--warn-soft:#3a2e12;
+--bad:#f87171;--bad-soft:#3b1a1a;--code:#2a2a27}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:20px;margin:40px 0 12px}h3{font-size:16px;margin:0 0 6px}
+p{margin:0 0 10px}.muted{color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px}
+nav a{color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--card);padding:4px 10px;border-radius:999px;font-size:13px}
+nav a:hover{border-color:var(--accent)}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font:13px ui-monospace,Menlo,Consolas,monospace}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.status{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.status .card b{display:block;font-size:18px}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;font-weight:600}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.no{background:var(--bad-soft);color:var(--bad)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.skill h3{color:var(--accent)}
+details{margin-top:8px}summary{cursor:pointer;color:var(--muted);font-size:13px}
+details ol{margin:6px 0 0;padding-left:20px;font-size:13px}
+.fluxo{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
+.passo{flex:1 1 150px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;position:relative}
+.passo small{color:var(--muted);display:block}
+.fase{border-radius:12px;padding:14px;margin-bottom:12px}
+.fase.f1{background:var(--accent-soft)}.fase.f2{background:var(--ok-soft)}
+.fase h3{margin-bottom:10px}
+.cols{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+ul.lista{margin:6px 0 0;padding-left:18px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+.arq{display:grid;gap:8px;grid-template-columns:1fr;font-size:14px}
+.arq .linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seta{color:var(--muted)}
+footer{margin-top:48px;font-size:12px;color:var(--muted)}
+"""
+
+
+def html_pagina(sk, hk, guarda, al, st):
+    deny, rede, destr = guarda
+    pill = lambda b, sim="ok", nao="não": f'<span class="pill {"ok" if b else "no"}">{sim if b else nao}</span>'
+    n_hooks = sum(len(v) for v in hk.values())
+    n_inst = sum(1 for s in sk if s["instalada"])
+
+    status_html = f"""
+<div class="status">
+  <div class="card"><span class="muted">Instalação</span><b>{pill(st['link'], 'instalado', 'não instalado')}</b></div>
+  <div class="card"><span class="muted">Skills ligadas</span><b>{n_inst} de {len(sk)}</b></div>
+  <div class="card"><span class="muted">Hooks registrados</span><b>{n_hooks}</b></div>
+  <div class="card"><span class="muted">Verificação semanal (cron)</span><b>{pill(st['cron'], 'ativa', 'desligada')}</b></div>
+  <div class="card"><span class="muted">Última verificação do gstack</span><b>{e(st['ultima'])}</b></div>
+  <div class="card"><span class="muted">Eventos gravados p/ painel</span><b>{st['eventos']:,}</b></div>
+</div>"""
+
+    visao = """
+<div class="card arq">
+  <div class="linha"><b>Você</b><span class="seta">→</span><span>digita um pedido ou <code>/skill</code> no Claude Code</span></div>
+  <div class="linha"><b>Skill</b><span class="seta">→</span><span>instruções em Markdown que o Claude segue (método, etapas, regras locais)</span></div>
+  <div class="linha"><b>Claude</b><span class="seta">→</span><span>quer rodar um comando</span><span class="seta">→</span><b>guarda.py</b><span class="seta">→</span><span>bloqueia · pergunta · deixa seguir</span></div>
+  <div class="linha"><b>Cada ação</b><span class="seta">→</span><b>registrador.py</b><span class="seta">→</span><code>.estado/eventos.jsonl</code><span class="seta">→</span><b>painel</b> em 127.0.0.1:7788</div>
+  <div class="linha"><b>Artefatos</b><span class="seta">→</span><code>docs/claude-stack/</code> dentro do projeto em que você estiver</div>
+</div>"""
+
+    criar = """
+<div class="fase f1"><h3>Fase 1 · Pensar junto <span class="pill warn">conversa, avança só com sua aprovação</span></h3>
+<div class="fluxo">
+  <div class="passo"><b>0. Setup mínimo</b><small>pasta, git init, docs/claude-stack</small></div>
+  <div class="passo"><b>1. Design doc</b><small>6 perguntas, premissas, 3 abordagens</small></div>
+  <div class="passo"><b>2. Arquitetura</b><small>uma decisão por vez, ADRs + diagrama</small></div>
+  <div class="passo"><b>3. Plano</b><small>passos com testes + aprova dependências</small></div>
+</div></div>
+<div class="fase f2"><h3>Fase 2 · Construir <span class="pill ok">automática, em sequência</span></h3>
+<div class="fluxo">
+  <div class="passo"><b>4. Implementação</b><small>teste → código → suíte → commit, passo a passo</small></div>
+  <div class="passo"><b>5. QA</b><small>sobe em localhost e corrige bugs</small></div>
+  <div class="passo"><b>6. Segurança</b><small>corrige críticos e altos</small></div>
+  <div class="passo"><b>7. Revisão</b><small>bugs e aderência aos ADRs</small></div>
+  <div class="passo"><b>8. Entrega</b><small>commit final local, sem push</small></div>
+</div></div>
+<p class="muted">Para só se: teste falha 3 vezes, algo contradiz um ADR, ou você pedir. Progresso fica em <code>docs/claude-stack/progresso.md</code>; rodar <code>/criar</code> de novo continua de onde parou. Atalhos na conversa: “segue com as recomendações”, “pausar no plano”, “volta, quero X”.</p>"""
+
+    cards = []
+    for s in sk:
+        etapas = "".join(f"<li>{e(t)}</li>" for t in s["etapas"])
+        det = f"<details><summary>{len(s['etapas'])} seções</summary><ol>{etapas}</ol></details>" if etapas else ""
+        aviso = "" if s["instalada"] else ' <span class="pill no">não instalada</span>'
+        aviso += ' <span class="pill warn">pesquisa web</span>' if s["web"] else ' <span class="pill ok">100% local</span>'
+        cards.append(f'<div class="card skill"><h3>/{e(s["nome"])}{aviso}</h3><p>{e(s["desc"])}</p>{det}</div>')
+
+    eventos = "".join(f"<tr><td><code>{e(ev)}</code></td><td>{e(', '.join(v))}</td></tr>" for ev, v in sorted(hk.items()))
+    if not eventos:
+        eventos = '<tr><td colspan="2">Nenhum hook registrado. Rode o instalador com <code>--hooks</code>.</td></tr>'
+    hooks_cards = "".join(f'<div class="card"><h3><code>{e(n)}</code></h3><p>{e(t)}</p></div>' for n, t in HOOKS_INFO.items())
+
+    li = lambda xs: "".join(f"<li>{e(x)}</li>" for x in xs)
+    rede_nota = ('<span class="pill warn">desligado nesta sessão (CLAUDE_STACK_REDE=livre)</span>'
+                 if st["rede_livre"] else "")
+
+    al_rows = "".join(f"<tr><td><code>{e(n)}</code></td><td><code>{e(c)}</code></td></tr>" for n, c in al)
+    comandos = f"""
+<table>
+<tr><th>Comando</th><th>O que faz</th></tr>
+{al_rows}
+<tr><td><code>bin/guia</code></td><td>Este guia: resumo no terminal e esta página (<code>--texto</code>, <code>--sem-abrir</code>)</td></tr>
+<tr><td><code>install.sh --hooks</code></td><td>Liga as skills em ~/.claude/skills e registra os hooks (com backup do settings.json)</td></tr>
+<tr><td><code>install.sh --cron</code></td><td>Agenda a verificação do gstack toda segunda às 09:00</td></tr>
+<tr><td><code>install.sh --status</code></td><td>Mostra o que está instalado</td></tr>
+<tr><td><code>install.sh --desinstalar</code></td><td>Remove skills, hooks e cron; a pasta e os dados ficam</td></tr>
+<tr><td><code>bin/modo-auto</code></td><td>Modo construção num projeto: edição, testes, build, git local, localhost e instalação pelo manifesto sem pedir autorização (<code>--stack</code>, <code>--status</code>, <code>--desligar</code>)</td></tr>
+<tr><td><code>bin/painel</code></td><td>Painel ao vivo em http://127.0.0.1:7788: sessões, agentes e linha do tempo</td></tr>
+<tr><td><code>bin/verificar-gstack</code></td><td>git fetch do gstack e relatório do que mudou; nunca executa nada dele</td></tr>
+<tr><td><code>CLAUDE_STACK_REDE=livre claude</code></td><td>Abre o Claude sem as perguntas de rede do guarda (bloqueios continuam)</td></tr>
+</table>"""
+
+    return f"""<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Guia claude-stack</title><style>{CSS}</style></head>
+<body><main>
+<h1>claude-stack</h1>
+<p class="muted">Skills e hooks para o Claude Code que rodam na sua máquina: sem telemetria, sem auto-update, sem enviar código a terceiros e sem assinatura de IA nos commits. Pesquisa na internet só no design, no plano e no debug, com consultas genéricas.</p>
+<nav><a href="#status">Status</a><a href="#visao">Como funciona</a><a href="#criar">/criar</a><a href="#skills">Skills</a><a href="#hooks">Hooks</a><a href="#guarda">Guarda</a><a href="#comandos">Comandos</a></nav>
+
+<h2 id="status">Status agora</h2>{status_html}
+
+<h2 id="visao">Como funciona</h2>{visao}
+
+<h2 id="criar">/criar: do pedido ao commit</h2>{criar}
+
+<h2 id="skills">Skills</h2>
+<p class="muted">Digite <code>/nome</code> no Claude Code, ou só descreva o que quer: o Claude escolhe a skill pela descrição.</p>
+<div class="grid">{''.join(cards)}</div>
+
+<h2 id="hooks">Hooks</h2>
+<div class="grid">{hooks_cards}</div>
+<h3 style="margin-top:16px">Registrados no settings.json</h3>
+<table><tr><th>Evento</th><th>Script</th></tr>{eventos}</table>
+
+<h2 id="guarda">O que o guarda faz</h2>
+<div class="cols">
+  <div class="card"><h3><span class="pill no">bloqueia</span></h3><ul class="lista">{li(deny)}</ul></div>
+  <div class="card"><h3><span class="pill warn">pergunta: rede</span> {rede_nota}</h3><ul class="lista">{li(rede)}</ul></div>
+  <div class="card"><h3><span class="pill warn">pergunta: destrutivo</span></h3><ul class="lista">{li(destr)}</ul></div>
+</div>
+<p class="muted" style="margin-top:10px">Regex não é sandbox: pega acidentes e o caso comum. Para bloqueio garantido, use <code>permissions.deny</code> (veja SEGURANCA.md).</p>
+
+<h2 id="comandos">Comandos</h2>{comandos}
+
+<footer>Gerado por bin/guia em {time.strftime('%d/%m/%Y %H:%M')} a partir de {e(RAIZ)}</footer>
+</main></body></html>"""
+
+
+def abrir(caminho):
+    if shutil.which("explorer.exe") and shutil.which("wslpath"):  # WSL
+        win = subprocess.run(["wslpath", "-w", caminho], capture_output=True, text=True).stdout.strip()
+        subprocess.run(["explorer.exe", win], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    for cmd in ("wslview", "xdg-open", "open"):
+        if shutil.which(cmd):
+            subprocess.Popen([cmd, caminho], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+    return False
+
+
+def main():
+    args = sys.argv[1:]
+    sk, hk, guarda, al, st = skills(), hooks_registrados(), regras_guarda(), aliases(), status()
+    resumo_texto(sk, hk, guarda, al, st)
+    if "--texto" in args:
+        return
+    os.makedirs(EST, exist_ok=True)
+    fd = os.open(SAIDA, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(html_pagina(sk, hk, guarda, al, st))
+    print(f"\nGuia HTML: {SAIDA}")
+    if "--sem-abrir" not in args and not abrir(SAIDA):
+        print("Abra o arquivo acima no navegador.")
+
+
+if __name__ == "__main__":
+    main()

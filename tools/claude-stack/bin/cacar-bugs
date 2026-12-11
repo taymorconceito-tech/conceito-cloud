@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Uma passada do /cacar-bugs num projeto, sem sessão aberta (feito para o cron).
+#
+# Uso: bin/cacar-bugs <projeto>            roda uma passada (no máximo uma por projeto ao mesmo tempo)
+#      bin/cacar-bugs <projeto> --mostrar  só mostra o comando, sem rodar
+#
+# Segurança:
+#  - Roda o Claude Code em modo não interativo com --permission-mode dontAsk: o que não está na lista abaixo é
+#    negado, sem pergunta. O hook guarda continua valendo por cima.
+#  - Escrita só em docs/claude-stack/bugs/ do projeto. Sem commit, sem rede além de localhost.
+#  - Para não ficar rodando sem fim: um lock por projeto e um teto de tempo (CACAR_BUGS_MINUTOS, padrão 45).
+set -euo pipefail
+umask 077
+
+RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
+EST="$RAIZ/.estado"
+PROJ="${1:-}"
+[ -n "$PROJ" ] && [ -d "$PROJ/.git" ] || { echo "uso: $0 <pasta de um repositório git> [--mostrar]" >&2; exit 1; }
+PROJ="$(cd "$PROJ" && pwd)"
+NOME="$(basename "$PROJ")"
+MINUTOS="${CACAR_BUGS_MINUTOS:-45}"
+mkdir -p "$EST"
+if [ -n "${CLAUDECODE:-}" ] && [ "${2:-}" != "--mostrar" ]; then
+  # O Claude Code recusa sessão dentro de sessão (dividiriam recursos e cairiam juntas).
+  echo "Rode fora de uma sessão do Claude Code: num terminal comum ou pelo cron." >&2; exit 1
+fi
+
+# O cron tem PATH mínimo: claude e o Node mais novo do nvm, se houver.
+export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
+if [ -d "$HOME/.nvm/versions/node" ]; then
+  NODE_DIR="$(ls -d "$HOME"/.nvm/versions/node/v*/bin 2>/dev/null | sort -V | tail -1)"
+  [ -n "$NODE_DIR" ] && export PATH="$NODE_DIR:$PATH"
+fi
+
+PERMITIDO=(
+  "Read" "Grep" "Glob" "Skill"
+  "Write(docs/claude-stack/bugs/**)" "Edit(docs/claude-stack/bugs/**)"
+  "Bash(git log:*)" "Bash(git diff:*)" "Bash(git status:*)" "Bash(git show:*)" "Bash(git rev-parse:*)" "Bash(git blame:*)"
+  "Bash(npm test:*)" "Bash(npm run:*)" "Bash(npx vitest:*)" "Bash(npx tsc:*)" "Bash(npx playwright:*)"
+  "Bash(pytest:*)" "Bash(python3 -m pytest:*)" "Bash(python3 -m json.tool:*)"
+  "Bash(curl -sS http://127.0.0.1:*)" "Bash(curl -sS -i http://127.0.0.1:*)" "Bash(curl -sS http://localhost:*)" "Bash(curl -sS -i http://localhost:*)"
+  "Bash(pgrep:*)" "Bash(kill:*)" "Bash(ss -ltnp:*)"
+  "Bash(docker ps:*)" "Bash(docker compose ps:*)" "Bash(docker logs:*)"
+  "Bash(cd:*)" "Bash(ls:*)" "Bash(cat:*)" "Bash(head:*)" "Bash(tail:*)" "Bash(wc:*)" "Bash(grep:*)" "Bash(find:*)" "Bash(sed -n:*)" "Bash(date:*)"
+)
+NEGADO=(
+  "Bash(git commit:*)" "Bash(git push:*)" "Bash(git stash:*)" "Bash(git checkout:*)" "Bash(git reset:*)" "Bash(git restore:*)"
+  "Bash(npm install:*)" "Bash(npm i:*)" "Bash(npm run db:*)" "Bash(npx prisma:*)" "WebFetch" "WebSearch"
+)
+PROMPT="/cacar-bugs"
+CMD=(claude -p "$PROMPT" --permission-mode dontAsk --allowedTools "${PERMITIDO[@]}" --disallowedTools "${NEGADO[@]}")
+
+if [ "${2:-}" = "--mostrar" ]; then
+  printf 'cd %q && timeout %sm' "$PROJ" "$MINUTOS"; printf ' %q' "${CMD[@]}"; echo; exit 0
+fi
+
+LOG="$EST/cacar-bugs-$NOME.log"
+exec 9>"$EST/cacar-bugs-$NOME.lock"
+if ! flock -n 9; then
+  echo "$(date '+%F %T') pulada: a passada anterior ainda está rodando" >>"$LOG"; exit 0
+fi
+{
+  echo "=== $(date '+%F %T') passada em $PROJ"
+  cd "$PROJ"
+  status=0
+  timeout "${MINUTOS}m" "${CMD[@]}" </dev/null || status=$?
+  [ "$status" = 124 ] && echo "(passou de ${MINUTOS} min e foi interrompida)"
+  echo "=== $(date '+%F %T') fim (saída $status)"
+} >>"$LOG" 2>&1
+# Guarda só o fim do log.
+tail -n 2000 "$LOG" >"$LOG.tmp" && mv "$LOG.tmp" "$LOG"

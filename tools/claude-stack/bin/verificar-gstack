@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Verifica novidades no repositório garrytan/gstack para usar como referência.
+#
+# Segurança:
+#  - Única conexão externa do claude-stack: git fetch de github.com/garrytan/gstack.
+#  - Nada do gstack é executado: hooks do git desligados, sem setup, sem bun/npm.
+#  - O espelho fica em upstream/gstack (ignorado pelo git) e serve só para leitura.
+#
+# Uso: bin/verificar-gstack            gera um relatório em relatorios/
+#      bin/verificar-gstack --status   mostra a última verificação, sem rede
+set -euo pipefail
+umask 077
+
+RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
+UP="$RAIZ/upstream/gstack"
+EST="$RAIZ/.estado"
+REL="$RAIZ/relatorios"
+URL="https://github.com/garrytan/gstack.git"
+BRANCH="main"
+
+mkdir -p "$EST" "$REL"
+
+if [ "${1:-}" = "--status" ]; then
+  if [ -f "$EST/ultima-verificacao" ]; then
+    echo "Última verificação: $(date -d "@$(cat "$EST/ultima-verificacao")" '+%d/%m/%Y %H:%M')"
+    echo "Commit: $(cat "$EST/ultimo-commit" 2>/dev/null || echo '?')"
+  else
+    echo "Nunca verificado."
+  fi
+  exit 0
+fi
+
+export GIT_TERMINAL_PROMPT=0
+g() { git -c core.hooksPath=/dev/null -c protocol.file.allow=never -c core.fsmonitor=false "$@"; }
+
+if [ ! -d "$UP/.git" ]; then
+  echo "Primeira vez: clonando $URL (somente leitura)..."
+  mkdir -p "$(dirname "$UP")"
+  g clone --quiet --single-branch --branch "$BRANCH" --filter=blob:none "$URL" "$UP"
+fi
+
+ANTES="$(cat "$EST/ultimo-commit" 2>/dev/null || true)"
+g -C "$UP" fetch --quiet origin "$BRANCH"
+g -C "$UP" reset --quiet --hard "origin/$BRANCH"
+DEPOIS="$(g -C "$UP" rev-parse HEAD)"
+date +%s > "$EST/ultima-verificacao"
+
+STAMP="$(date '+%Y-%m-%d-%H%M')"
+OUT="$REL/$STAMP.md"
+VERSAO="$(cat "$UP/VERSION" 2>/dev/null || echo '?')"
+
+if [ -z "$ANTES" ]; then
+  echo "$DEPOIS" > "$EST/ultimo-commit"
+  {
+    echo "# gstack: linha de base ($STAMP)"
+    echo
+    echo "Commit \`$DEPOIS\`, versão $VERSAO."
+    echo "Primeira verificação: nada para comparar ainda. A próxima mostra o que mudou."
+    echo
+    echo "## Skills existentes"
+    ls -d "$UP"/*/SKILL.md.tmpl 2>/dev/null | sed "s#$UP/##; s#/SKILL.md.tmpl##; s#^#- #"
+  } > "$OUT"
+  echo "RELATORIO: $OUT"
+  exit 0
+fi
+
+if [ "$ANTES" = "$DEPOIS" ]; then
+  echo "Nada novo desde a última verificação (commit ${DEPOIS:0:7}, versão $VERSAO)."
+  exit 0
+fi
+
+if ! g -C "$UP" cat-file -e "$ANTES^{commit}" 2>/dev/null; then
+  echo "Aviso: o commit anterior $ANTES sumiu do histórico (force-push no upstream?)." >&2
+  ANTES="$(g -C "$UP" rev-list --max-count=1 --before="$(date -d "@$(( $(date +%s) - 7*86400 ))" -Iseconds)" HEAD)"
+fi
+
+FAIXA="$ANTES..$DEPOIS"
+N="$(g -C "$UP" rev-list --count "$FAIXA")"
+
+{
+  echo "# gstack: novidades ($STAMP)"
+  echo
+  echo "De \`${ANTES:0:7}\` até \`${DEPOIS:0:7}\` (versão $VERSAO): **$N commits**."
+  echo
+  echo "## Skills novas"
+  g -C "$UP" diff --name-status --diff-filter=A "$FAIXA" -- '*/SKILL.md.tmpl' | awk '{print "- " $2}' | sed 's#/SKILL.md.tmpl##' || true
+  echo
+  echo "## Skills alteradas (template e seções)"
+  g -C "$UP" diff --stat=120 "$FAIXA" -- '*/SKILL.md.tmpl' '*/sections/*.md' '*/sections/*.tmpl' | tail -n 60 || true
+  echo
+  echo "## Arquivos sensíveis alterados (instalador, hooks, scripts, CI, telemetria)"
+  g -C "$UP" diff --name-status "$FAIXA" -- setup setup.ps1 'bin/*' 'hosts/claude/hooks/*' '.github/workflows/*' 'supabase/*' package.json bun.lock | head -n 80 || true
+  echo
+  echo "## Sinais de alerta em linhas adicionadas"
+  echo
+  echo "Busca por rede, execução dinâmica, sudo e telemetria. Cada ocorrência merece leitura, mas não é prova de problema."
+  echo
+  echo '```'
+  g -C "$UP" diff -U0 "$FAIXA" -- . ':(exclude)test/*' ':(exclude)CHANGELOG.md' ':(exclude)TODOS.md' ':(exclude)*.test.ts' \
+    | awk '/^\+\+\+ b\//{f=substr($0,7)} /^\+[^+]/{print f": "substr($0,2)}' \
+    | grep -E 'curl |wget |fetch\(|https?://|eval[ (]|new Function|base64 -d|atob\(|sudo |ngrok|supabase|telemetry|\.ssh|credentials|chmod 7|/dev/tcp' \
+    | cut -c1-220 | head -n 60 || true
+  echo '```'
+  echo
+  echo "## Commits"
+  echo
+  g -C "$UP" log --no-merges --format='- %h %s' "$FAIXA" | cut -c1-200 | head -n 120
+} > "$OUT"
+
+echo "$DEPOIS" > "$EST/ultimo-commit"
+echo "RELATORIO: $OUT"

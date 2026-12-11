@@ -20,11 +20,8 @@ Copie e cole tudo entre as linhas:
 Você está continuando o projeto Conceito Cloud, que começou em outra máquina. Fale comigo em português.
 
 1. Leia, nesta ordem: `docs/claude-stack/progresso.md`, `docs/claude-stack/ideia-2026-12-11-conceito-cloud.md`, `docs/claude-stack/arquitetura.md`, os ADRs em `docs/claude-stack/adr/` e `docs/claude-stack/plano-2026-12-11-conceito-cloud.md`.
-2. Siga o método da skill `/criar` (em `.claude/skills/criar/SKILL.md`). A Fase 1 está concluída: **aprovo o plano, a instalação das dependências listadas nele e a configuração de permissões deste projeto**. Comece a Fase 2 pela etapa 4 (Implementação), no marco M0, passo 1, e siga os passos do plano em ordem, sem parar entre as etapas.
-3. Ajustes ao `/criar` neste ambiente:
-   - Não rode `~/.claude/claude-stack/bin/modo-auto` nem `bin/dev-auto`: eles não existem aqui. As permissões já foram configuradas por `scripts/continuar-no-codespace.sh`.
-   - Antes de instalar cada dependência, confira a versão atual com `npm view <pacote> version` ou `go list -m -versions <módulo>` e anote mudanças de versão principal em `progresso.md`.
-   - Use as skills do projeto (`/testar`, `/seguranca`, `/revisar`, `/entregar`, `/investigar`) nas etapas 5 a 8.
+2. Siga a skill `/criar` (o claude-stack foi instalado de `tools/claude-stack` por `scripts/continuar-no-codespace.sh`, e o modo construção já está ligado). A Fase 1 está concluída: **aprovo o plano, a instalação das dependências listadas nele e o modo construção neste projeto**. Rode `~/.claude/claude-stack/bin/dev-auto inicio "Conceito Cloud: Fase 2"` e comece a Fase 2 pela etapa 4 (Implementação), no marco M0, passo 1, seguindo os passos do plano em ordem, sem parar entre as etapas.
+3. Antes de instalar cada dependência, confira a versão atual com `npm view <pacote> version` ou `go list -m -versions <módulo>` e anote mudanças de versão principal em `progresso.md`.
 4. Regras que valem sempre:
    - Commits locais, pequenos, no imperativo e **sem assinatura de IA** (nada de `Co-Authored-By` ou "Generated with").
    - **Não faça `git push`** sem eu pedir nesta conversa.

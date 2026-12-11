@@ -30,7 +30,17 @@ if [ -z "$(git config user.email || true)" ]; then
   aviso "git sem e-mail configurado; o Codespace normalmente usa o da sua conta do GitHub"
 fi
 
-echo "== 3. Permissões do Claude Code neste projeto"
+echo "== 3. claude-stack (skills e scripts, de tools/claude-stack)"
+if command -v python3 >/dev/null 2>&1; then
+  bash tools/claude-stack/install.sh | sed 's/^/  /'
+  python3 tools/claude-stack/bin/modo-auto --stack node "$PWD" | sed 's/^/  /' || aviso "modo-auto falhou; uso as permissões de reserva abaixo"
+else
+  aviso "python3 ausente: skills ligadas sem os scripts do claude-stack"
+  mkdir -p "$HOME/.claude/skills"
+  for d in tools/claude-stack/skills/*/; do ln -sfn "$PWD/$d" "$HOME/.claude/skills/$(basename "$d")"; done
+fi
+
+echo "== 3b. Permissões de reserva (só se o modo-auto não criou)"
 # Substitui o 'modo construção' do claude-stack (que precisa de scripts locais do Windows).
 # Libera, só neste projeto: editar arquivos, testes, build, git local, Docker Compose e HTTP em localhost.
 # Continua pedindo: git push, instalar pacote novo pelo nome, sudo, internet.
@@ -103,9 +113,10 @@ JSON
   ok ".claude/settings.local.json criado (fica fora do Git)"
 fi
 
-echo "== 4. Skills do claude-stack no projeto"
-for s in criar testar seguranca revisar entregar investigar; do
-  [ -f ".claude/skills/$s/SKILL.md" ] && ok "/$s" || falta "/$s (.claude/skills/$s/SKILL.md)"
+echo "== 4. Skills ligadas"
+for d in tools/claude-stack/skills/*/; do
+  s="$(basename "$d")"
+  [ -f "$HOME/.claude/skills/$s/SKILL.md" ] && ok "/$s" || falta "/$s"
 done
 
 echo "== 5. Onde paramos"

@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Modo construção do claude-stack: menos pedidos de autorização num projeto.
+
+Uso (o projeto padrão é a pasta atual):
+  modo-auto [--stack python|node|go|rust] [projeto]   liga
+  modo-auto --desligar [projeto]                      desliga e desfaz o que foi acrescentado
+  modo-auto --status [projeto]                        mostra se está ligado
+
+Ligar faz duas coisas, só dentro do projeto:
+  1. <projeto>/.claude/settings.local.json: edição de arquivos sem pedir (acceptEdits) e uma
+     lista de comandos de desenvolvimento liberados (testes, build, git local, a stack).
+  2. <projeto>/.claude/claude-stack-auto: avisa o hook guarda para não perguntar sobre
+     HTTP em localhost, instalação a partir do manifesto, npx local e rm -r dentro do projeto.
+
+Continua pedindo: push, pacotes novos, sudo, git reset --hard, internet etc.
+Continua bloqueando: tudo o que o guarda bloqueia.
+Sem rede. A stack é detectada pelos arquivos do projeto quando não informada.
+"""
+import json
+import os
+import sys
+import time
+
+BASE = [
+    "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(git add:*)",
+    "Bash(git commit:*)", "Bash(git branch:*)", "Bash(git switch:*)", "Bash(git checkout -b:*)",
+    "Bash(git rev-parse:*)", "Bash(git stash:*)", "Bash(git init:*)",
+    "Bash(ls:*)", "Bash(cat:*)", "Bash(head:*)", "Bash(tail:*)", "Bash(wc:*)", "Bash(grep:*)",
+    "Bash(mkdir:*)", "Bash(touch:*)", "Bash(cd:*)", "Bash(pwd:*)", "Bash(echo:*)", "Bash(sleep:*)",
+    "Bash(test:*)", "Bash(which:*)", "Bash(kill:*)", "Bash(lsof -i:*)", "Bash(ss -ltnp:*)",
+    "Bash(make:*)", "Bash(~/.claude/claude-stack/bin/dev-auto:*)", "Bash(rm -r:*)", "Bash(rm -rf:*)", "Bash(rm -f:*)",
+    "Bash(curl -sS http://127.0.0.1:*)", "Bash(curl -sS -i http://127.0.0.1:*)",
+    "Bash(curl -sS http://localhost:*)", "Bash(curl -sS -i http://localhost:*)",
+]
+STACKS = {
+    "python": [
+        "Bash(python:*)", "Bash(python3:*)", "Bash(.venv/bin/python:*)", "Bash(.venv/bin/python3:*)",
+        "Bash(pytest:*)", "Bash(.venv/bin/pytest:*)", "Bash(pip install -r:*)", "Bash(pip install -e:*)",
+        "Bash(.venv/bin/pip install -r:*)", "Bash(.venv/bin/pip install -e:*)", "Bash(.venv/bin/pip list:*)",
+        "Bash(source .venv/bin/activate:*)", "Bash(. .venv/bin/activate:*)",
+        "Bash(uv run:*)", "Bash(uv sync:*)", "Bash(poetry run:*)", "Bash(poetry install:*)",
+        "Bash(ruff:*)", "Bash(.venv/bin/ruff:*)", "Bash(mypy:*)", "Bash(.venv/bin/mypy:*)",
+        "Bash(uvicorn:*)", "Bash(.venv/bin/uvicorn:*)", "Bash(alembic:*)", "Bash(.venv/bin/alembic:*)",
+    ],
+    "node": [
+        "Bash(node:*)", "Bash(npm install)", "Bash(npm ci:*)", "Bash(npm test:*)", "Bash(npm run:*)",
+        "Bash(npm ls:*)", "Bash(npx:*)", "Bash(pnpm install)", "Bash(pnpm test:*)", "Bash(pnpm run:*)",
+        "Bash(yarn install)", "Bash(yarn test:*)", "Bash(yarn run:*)", "Bash(bun install)", "Bash(bun test:*)",
+        "Bash(bun run:*)", "Bash(tsc:*)",
+    ],
+    "go": ["Bash(go build:*)", "Bash(go test:*)", "Bash(go run:*)", "Bash(go vet:*)", "Bash(go mod tidy:*)",
+           "Bash(gofmt:*)"],
+    "rust": ["Bash(cargo build:*)", "Bash(cargo test:*)", "Bash(cargo run:*)", "Bash(cargo check:*)",
+             "Bash(cargo clippy:*)", "Bash(cargo fmt:*)"],
+}
+DETECTA = [("python", ["pyproject.toml", "requirements.txt", "setup.py", ".venv"]),
+           ("node", ["package.json"]), ("go", ["go.mod"]), ("rust", ["Cargo.toml"])]
+GITIGNORE = [".claude/settings.local.json", ".claude/claude-stack-auto"]
+
+
+def caminhos(projeto):
+    d = os.path.join(projeto, ".claude")
+    return d, os.path.join(d, "settings.local.json"), os.path.join(d, "claude-stack-auto")
+
+
+def ler_json(arq):
+    if not os.path.exists(arq):
+        return {}
+    with open(arq, encoding="utf-8") as f:
+        try:
+            return json.load(f)
+        except ValueError:
+            sys.exit(f"ERRO: {arq} não é JSON válido. Corrija antes; nada foi alterado.")
+
+
+def ler_marca(arq):
+    """A marca pode ter sido criada à mão com texto; isso não a invalida."""
+    try:
+        with open(arq, encoding="utf-8") as f:
+            dados = json.load(f)
+        return dados if isinstance(dados, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def gravar_json(arq, dados):
+    tmp = arq + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(dados, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, arq)
+
+
+def detectar(projeto):
+    return [s for s, arqs in DETECTA if any(os.path.exists(os.path.join(projeto, a)) for a in arqs)]
+
+
+def ligar(projeto, stacks):
+    d, settings, marca = caminhos(projeto)
+    os.makedirs(d, exist_ok=True)
+    dados = ler_json(settings)
+    perm = dados.setdefault("permissions", {})
+    allow = perm.setdefault("allow", [])
+    anterior = ler_marca(marca)
+    novas = [r for r in BASE + [r for s in stacks for r in STACKS[s]] if r not in allow]
+    allow.extend(novas)
+    modo_nosso = anterior.get("modo_nosso", False)
+    if "defaultMode" not in perm:
+        perm["defaultMode"] = "acceptEdits"
+        modo_nosso = True
+    gravar_json(settings, dados)
+    gravar_json(marca, {
+        "ligado_em": time.strftime("%Y-%m-%d %H:%M"),
+        "stacks": sorted(set(anterior.get("stacks", []) + stacks)),
+        "regras": anterior.get("regras", []) + novas,
+        "modo_nosso": modo_nosso,
+    })
+    if os.path.isdir(os.path.join(projeto, ".git")):
+        gi = os.path.join(projeto, ".gitignore")
+        atual = ""
+        if os.path.exists(gi):
+            with open(gi, encoding="utf-8") as f:
+                atual = f.read()
+        faltam = [l for l in GITIGNORE if l not in atual.splitlines()]
+        if faltam:
+            with open(gi, "a", encoding="utf-8") as f:
+                f.write(("" if atual.endswith("\n") or not atual else "\n") + "\n".join(faltam) + "\n")
+    print(f"Modo construção LIGADO em {projeto}")
+    print(f"  stacks: {', '.join(stacks) or 'só a base'}   regras novas: {len(novas)}   edição sem pedir: "
+          f"{'sim' if perm.get('defaultMode') == 'acceptEdits' else 'não (defaultMode já definido: ' + perm['defaultMode'] + ')'}")
+    print("  Vale para sessões do Claude Code abertas nesta pasta. Se uma sessão já estava aberta, reinicie-a.")
+
+
+def desligar(projeto):
+    d, settings, marca = caminhos(projeto)
+    if not os.path.exists(marca):
+        print(f"Modo construção já estava desligado em {projeto}")
+        return
+    info = ler_marca(marca)
+    dados = ler_json(settings)
+    perm = dados.get("permissions", {})
+    regras = set(info.get("regras", []))
+    perm["allow"] = [r for r in perm.get("allow", []) if r not in regras]
+    if not perm["allow"]:
+        perm.pop("allow")
+    if info.get("modo_nosso") and perm.get("defaultMode") == "acceptEdits":
+        perm.pop("defaultMode")
+    if not perm:
+        dados.pop("permissions", None)
+    if dados:
+        gravar_json(settings, dados)
+    elif os.path.exists(settings):
+        os.remove(settings)
+    os.remove(marca)
+    print(f"Modo construção DESLIGADO em {projeto} ({len(regras)} regras removidas)")
+
+
+def status(projeto):
+    _, settings, marca = caminhos(projeto)
+    if os.path.exists(marca):
+        info = ler_marca(marca)
+        print(f"LIGADO desde {info.get('ligado_em')} | stacks: {', '.join(info.get('stacks', [])) or '-'} | "
+              f"regras: {len(info.get('regras', []))}")
+    else:
+        print(f"desligado | stack detectada: {', '.join(detectar(projeto)) or 'nenhuma'}")
+
+
+def main():
+    args = sys.argv[1:]
+    acao, stacks, projeto = "ligar", None, None
+    while args:
+        a = args.pop(0)
+        if a == "--desligar":
+            acao = "desligar"
+        elif a == "--status":
+            acao = "status"
+        elif a == "--stack":
+            if not args:
+                sys.exit("ERRO: --stack precisa de um valor")
+            stacks = [s.strip() for s in args.pop(0).split(",") if s.strip()]
+        elif a in ("-h", "--help"):
+            print(__doc__)
+            return
+        else:
+            projeto = a
+    projeto = os.path.realpath(os.path.expanduser(projeto or os.getcwd()))
+    home = os.path.realpath(os.path.expanduser("~"))
+    if projeto in ("/", home) or not os.path.isdir(projeto):
+        sys.exit(f"ERRO: {projeto} não é uma pasta de projeto válida (nunca a raiz ou a home).")
+    if acao == "desligar":
+        return desligar(projeto)
+    if acao == "status":
+        return status(projeto)
+    stacks = stacks if stacks is not None else detectar(projeto)
+    invalidas = [s for s in stacks if s not in STACKS]
+    if invalidas:
+        sys.exit(f"ERRO: stack desconhecida: {', '.join(invalidas)}. Use: {', '.join(STACKS)}")
+    ligar(projeto, stacks)
+
+
+if __name__ == "__main__":
+    main()
