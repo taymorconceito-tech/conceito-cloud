@@ -8,7 +8,7 @@
 **Kanban:** https://claude.ai/artifact/Jpxcf5WMGymyHszc6E2tNN (artifact 905d9696-1c85-47ec-afdf-94ade13ad65b, coleção `cards`, colunas backlog/todo/doing/review/done). Atualizar os cartões a cada etapa.
 
 ## Etapa atual
-4. Implementação (Fase 2, iniciada em 2026-12-11 no Codespace). M0 concluído; próximo: M1, passo 5.
+4. Implementação (Fase 2). M1 concluído; próximo: M2, passo 11.
 
 ## Etapas
 - [x] 0. Setup
@@ -26,6 +26,12 @@
 - [x] 2. docker-compose de desenvolvimento (`docker compose up` + `/health` 200 conferidos)
 - [x] 3. Configuração validada e logs
 - [x] 4. TypeORM e primeira migração
+- [x] 5. Serviço de usuários e scripts/criar-usuario.sh
+- [x] 6. Guard global e @Public()
+- [x] 7. Troca do token Firebase por sessão (Google simulado nos testes)
+- [x] 8. Sessão por cookie, renovação, logout, CSRF
+- [x] 9. Acesso de emergência
+- [x] 10. Senhas de app
 
 ## Versões conferidas na instalação (2026-12-11)
 - Mudaram de versão principal desde o plano, usamos a atual: react-router 8, firebase (web) 13, vite-plugin-pwa 2.
@@ -37,8 +43,11 @@
 - O Firebase é usado somente para autenticação (confirmado pelo usuário).
 - Em desenvolvimento os contêineres usam `node:26-slim` com o `node_modules` do Codespace (os binários nativos não servem no alpine). A produção usa alpine.
 
+- Ajustes do login no ADR 0010 (sem checagem de revogação do Firebase, login de no máximo 10 min, sem @nestjs/config).
+- A validação usa zod, sem classes DTO; o Swagger fica de fora até fazer falta.
+
 ## Kanban: cartões a mover
-- Passos 1 a 4 (M0): para `done`.
+- Passos 1 a 10: para `done`.
 
 ## Decisões
 - Não usar o Nextcloud; construir uma aplicação própria tendo Nextcloud e OpenCloud como referência.

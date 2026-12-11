@@ -1,33 +1,26 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_FILTER } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
+import { AcessoModule } from './acesso/acesso.module.js';
 import { opcoesDoBanco } from './banco/opcoes.js';
-import { validarAmbiente, type Ambiente } from './config/ambiente.js';
+import { FiltroDeErros } from './comum/erros.js';
+import type { Ambiente } from './config/ambiente.js';
+import { AMBIENTE, ConfiguracaoModule } from './config/configuracao.module.js';
 import { opcoesDeLog } from './config/logs.js';
 import { SaudeController } from './saude/saude.controller.js';
 
 @Module({
   imports: [
-    // As variáveis vêm do compose (ou do shell nos testes); a api não lê .env do disco.
-    ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, validate: validarAmbiente }),
+    ConfiguracaoModule,
     LoggerModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (c: ConfigService<Ambiente, true>) =>
-        opcoesDeLog(c.get('LOG_LEVEL', { infer: true })),
+      inject: [AMBIENTE],
+      useFactory: (env: Ambiente) => opcoesDeLog(env.LOG_LEVEL),
     }),
-    TypeOrmModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (c: ConfigService<Ambiente, true>) =>
-        opcoesDoBanco({
-          DB_HOST: c.get('DB_HOST', { infer: true }),
-          DB_PORT: c.get('DB_PORT', { infer: true }),
-          DB_USER: c.get('DB_USER', { infer: true }),
-          DB_PASSWORD: c.get('DB_PASSWORD', { infer: true }),
-          DB_NAME: c.get('DB_NAME', { infer: true }),
-        }),
-    }),
+    TypeOrmModule.forRootAsync({ inject: [AMBIENTE], useFactory: opcoesDoBanco }),
+    AcessoModule,
   ],
   controllers: [SaudeController],
+  providers: [{ provide: APP_FILTER, useClass: FiltroDeErros }],
 })
 export class AppModule {}

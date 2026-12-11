@@ -14,10 +14,12 @@
   "dependencies": {
     "@conceito/shared": "0.1.0",
     "@nestjs/common": "^12.6.3",
-    "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
     "@nestjs/typeorm": "^12.0.3",
+    "argon2": "^0.45.2",
+    "cookie-parser": "^1.4.7",
+    "firebase-admin": "^14.6.0",
     "nestjs-pino": "^5.3.2",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
@@ -29,6 +31,7 @@
   },
   "devDependencies": {
     "@nestjs/testing": "^12.6.3",
+    "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",

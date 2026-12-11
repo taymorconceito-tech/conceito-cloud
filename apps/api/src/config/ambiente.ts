@@ -10,6 +10,11 @@ const esquema = z.object({
   DB_PASSWORD: z.string().min(1),
   DB_NAME: z.string().min(1),
   DATA_DIR: z.string().startsWith('/', 'deve ser um caminho absoluto'),
+  /** Vazio: o login com Google fica desligado (503) e só o acesso de emergência funciona. */
+  FIREBASE_PROJECT_ID: z.string().min(1).optional(),
+  SESSAO_DIAS: z.coerce.number().int().min(1).max(90).default(7),
+  /** Hash argon2id em base64 (o "$" do hash seria interpretado pelo compose). Vazio: desligado. */
+  EMERGENCIA_SENHA_HASH: z.string().min(1).optional(),
 });
 
 export type Ambiente = z.infer<typeof esquema>;

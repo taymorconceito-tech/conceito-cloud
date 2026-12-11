@@ -26,6 +26,9 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD:?rode bash scripts/gerar-segredos.sh}
       DB_NAME: ${POSTGRES_DB:-conceito}
       DATA_DIR: /dados
+      FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
+      SESSAO_DIAS: ${SESSAO_DIAS:-7}
+      EMERGENCIA_SENHA_HASH: ${EMERGENCIA_SENHA_HASH:-}
     volumes: ['${DATA_DIR:-./dados}:/dados']
     depends_on: { db: { condition: service_healthy } }
     healthcheck:
