@@ -1,0 +1,75 @@
+@import 'tailwindcss';
+
+/* Tema Conceito: troque as cores aqui. O escuro segue a preferência do aparelho. */
+:root {
+  color-scheme: light dark;
+  --fundo: #f6f8f8;
+  --painel: #ffffff;
+  --realce: #e8eff0;
+  --linha: #d5dfe0;
+  --tinta: #14262a;
+  --suave: #546a6f;
+  --marca: #0d5560;
+  --sobre-marca: #ffffff;
+  --perigo: #a8321f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #0e1719;
+    --painel: #152124;
+    --realce: #1f2f33;
+    --linha: #2b3e43;
+    --tinta: #e6eeef;
+    --suave: #9db1b5;
+    --marca: #6fc3cf;
+    --sobre-marca: #08282d;
+    --perigo: #f0917f;
+  }
+}
+
+@theme inline {
+  --color-fundo: var(--fundo);
+  --color-painel: var(--painel);
+  --color-realce: var(--realce);
+  --color-linha: var(--linha);
+  --color-tinta: var(--tinta);
+  --color-suave: var(--suave);
+  --color-marca: var(--marca);
+  --color-sobre-marca: var(--sobre-marca);
+  --color-perigo: var(--perigo);
+}
+
+@layer base {
+  body {
+    @apply bg-fundo text-tinta min-h-dvh antialiased;
+  }
+  button:not(:disabled),
+  [role='button'] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--marca);
+    outline-offset: 2px;
+  }
+  dialog {
+    @apply bg-painel text-tinta m-auto;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.5);
+  }
+}
+
+@layer components {
+  .botao {
+    @apply border-linha bg-painel hover:bg-realce inline-flex min-h-10 items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium whitespace-nowrap disabled:opacity-50;
+  }
+  .botao-principal {
+    @apply bg-marca text-sobre-marca border-transparent hover:opacity-90;
+  }
+  .botao-perigo {
+    @apply text-perigo;
+  }
+  .campo {
+    @apply border-linha bg-painel min-h-10 w-full rounded-md border px-3 text-base sm:text-sm;
+  }
+}

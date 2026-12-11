@@ -224,7 +224,7 @@ export class ArvoreService {
 
       const ocupante = await this.filho(op.em, d, nome);
       if (ocupante && ocupante.id !== no.id) {
-        throw await this.erroNomeExiste(op.em, d, nome, no.tipo === 'pasta');
+        throw await this.erroNomeExiste(op.em, d, nome, no.tipo === 'pasta', ocupante);
       }
       const caminhoAntigo = await this.caminho(no.id, op.em);
       const de = await this.absolutoDoNo(no, op.em);
@@ -353,7 +353,8 @@ export class ArvoreService {
   }
 
   async exigirLivre(em: EntityManager, d: Destino, nome: string, ehPasta = false): Promise<void> {
-    if (await this.filho(em, d, nome)) throw await this.erroNomeExiste(em, d, nome, ehPasta);
+    const existente = await this.filho(em, d, nome);
+    if (existente) throw await this.erroNomeExiste(em, d, nome, ehPasta, existente);
   }
 
   async nomeLivre(em: EntityManager, d: Destino, nome: string, ehPasta: boolean): Promise<string> {
@@ -364,9 +365,16 @@ export class ArvoreService {
     return candidato;
   }
 
-  private async erroNomeExiste(em: EntityManager, d: Destino, nome: string, ehPasta: boolean) {
+  private async erroNomeExiste(
+    em: EntityManager,
+    d: Destino,
+    nome: string,
+    ehPasta: boolean,
+    existente: No,
+  ) {
     return new ErroApp(409, 'nome_existe', `Já existe um item chamado "${nome}" nesta pasta`, {
       sugestao: await this.nomeLivre(em, d, nome, ehPasta),
+      existente: { id: existente.id, tipo: existente.tipo },
     });
   }
 

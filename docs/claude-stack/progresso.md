@@ -8,7 +8,7 @@
 **Kanban:** https://claude.ai/artifact/Jpxcf5WMGymyHszc6E2tNN (artifact 905d9696-1c85-47ec-afdf-94ade13ad65b, coleção `cards`, colunas backlog/todo/doing/review/done). Atualizar os cartões a cada etapa.
 
 ## Etapa atual
-4. Implementação (Fase 2). M2 concluído; próximo: M3, passo 21.
+4. Implementação (Fase 2). M3 concluído; próximo: M4, passo 29.
 
 ## Etapas
 - [x] 0. Setup
@@ -42,6 +42,14 @@
 - [x] 18. Reconciliação disco × banco
 - [x] 19. Envio tus com retomada
 - [x] 20. Download com Range e ETag
+- [x] 21. Base do app web e tema
+- [x] 22. Login e tela de acesso negado
+- [x] 23. Navegador de arquivos e busca
+- [x] 24. Envio com arrastar, progresso, pausa e retomada (inclui pastas)
+- [x] 25. Pré-visualização de PDF, imagem, vídeo, áudio e texto
+- [x] 26. Lixeira e versões na web
+- [x] 27. Configurações: senhas de app e sessões
+- [x] 28. PWA
 
 ## Versões conferidas na instalação (2026-12-11)
 - Mudaram de versão principal desde o plano, usamos a atual: react-router 8, firebase (web) 13, vite-plugin-pwa 2.
@@ -61,6 +69,12 @@
 - A exclusão e o envio aceitam a ETag esperada (412 se mudou): protege a sincronização de passar por cima de edição não vista.
 - Reconciliação: se sumirem itens demais do disco (mais de 10 a 50, conforme o total), para e avisa em vez de propagar a exclusão. O servidor não sobe se DATA_DIR não tiver o arquivo `.conceito-cloud` (disco desmontado).
 - Alteração feita direto no disco não gera versão do conteúdo anterior (ele já não existe mais).
+
+- Teste real em 2026-12-11: envio de 2 GB pelo servidor da web, interrompido e retomado em 1,2 GB, com hash igual no servidor e no download (44 s).
+
+## A conferir por uma pessoa
+- A aparência da interface (computador, celular, claro e escuro): não há navegador neste ambiente. As cores são uma proposta; trocam-se em `apps/web/src/estilo.css`, e o ícone em `apps/web/public`.
+- Login com o Firebase real, inclusive na PWA instalada no celular (o login por redirecionamento pode ser barrado por alguns navegadores).
 
 ## Kanban: cartões a mover
 - Nenhum pendente: quadro atualizado em 2026-12-11 até o passo 20 (M2).
