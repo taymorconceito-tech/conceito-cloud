@@ -15,6 +15,9 @@ const esquema = z.object({
   SESSAO_DIAS: z.coerce.number().int().min(1).max(90).default(7),
   /** Hash argon2id em base64 (o "$" do hash seria interpretado pelo compose). Vazio: desligado. */
   EMERGENCIA_SENHA_HASH: z.string().min(1).optional(),
+  VERSOES_MAX: z.coerce.number().int().min(1).default(10),
+  VERSOES_DIAS: z.coerce.number().int().min(1).default(30),
+  LIXEIRA_DIAS: z.coerce.number().int().min(1).default(30),
 });
 
 export type Ambiente = z.infer<typeof esquema>;

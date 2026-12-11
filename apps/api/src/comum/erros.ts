@@ -44,6 +44,13 @@ export class FiltroDeErros implements ExceptionFilter {
       const status = erro.getStatus();
       return { status, corpo: { code: `http_${status}`, message: erro.message } };
     }
+    const codigo = (erro as NodeJS.ErrnoException | null)?.code;
+    if (codigo === 'ENAMETOOLONG') {
+      return { status: 400, corpo: { code: 'nome_invalido', message: 'O caminho é longo demais' } };
+    }
+    if (codigo === 'ENOSPC') {
+      return { status: 507, corpo: { code: 'sem_espaco', message: 'Não há espaço no servidor' } };
+    }
     return { status: 500, corpo: { code: 'erro_interno', message: 'Erro interno do servidor' } };
   }
 }

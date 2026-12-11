@@ -8,7 +8,7 @@
 **Kanban:** https://claude.ai/artifact/Jpxcf5WMGymyHszc6E2tNN (artifact 905d9696-1c85-47ec-afdf-94ade13ad65b, coleção `cards`, colunas backlog/todo/doing/review/done). Atualizar os cartões a cada etapa.
 
 ## Etapa atual
-4. Implementação (Fase 2). M1 concluído; próximo: M2, passo 11.
+4. Implementação (Fase 2). M2 concluído; próximo: M3, passo 21.
 
 ## Etapas
 - [x] 0. Setup
@@ -32,6 +32,16 @@
 - [x] 8. Sessão por cookie, renovação, logout, CSRF
 - [x] 9. Acesso de emergência
 - [x] 10. Senhas de app
+- [x] 11. Serviço de caminhos e nomes
+- [x] 12. Espaços e permissões
+- [x] 13. Árvore: listar, criar, renomear, mover, copiar, buscar
+- [x] 14. Gravação atômica e versões
+- [x] 15. Lixeira e expurgo agendado
+- [x] 16. Versões: listar, restaurar, limpar
+- [x] 17. Registro de mudanças
+- [x] 18. Reconciliação disco × banco
+- [x] 19. Envio tus com retomada
+- [x] 20. Download com Range e ETag
 
 ## Versões conferidas na instalação (2026-12-11)
 - Mudaram de versão principal desde o plano, usamos a atual: react-router 8, firebase (web) 13, vite-plugin-pwa 2.
@@ -46,8 +56,14 @@
 - Ajustes do login no ADR 0010 (sem checagem de revogação do Firebase, login de no máximo 10 min, sem @nestjs/config).
 - A validação usa zod, sem classes DTO; o Swagger fica de fora até fazer falta.
 
+- Uma escrita por vez na nuvem (trava no PostgreSQL). O conteúdo chega a `.tmp` fora da trava, então só o rename espera. Garante disco e banco iguais e `changes` em ordem.
+- Mudança em pasta gera uma linha só em `changes`, que vale para tudo dentro dela. Mover entre espaços vira `delete` num e `create` no outro.
+- A exclusão e o envio aceitam a ETag esperada (412 se mudou): protege a sincronização de passar por cima de edição não vista.
+- Reconciliação: se sumirem itens demais do disco (mais de 10 a 50, conforme o total), para e avisa em vez de propagar a exclusão. O servidor não sobe se DATA_DIR não tiver o arquivo `.conceito-cloud` (disco desmontado).
+- Alteração feita direto no disco não gera versão do conteúdo anterior (ele já não existe mais).
+
 ## Kanban: cartões a mover
-- Passos 1 a 10: para `done`.
+- Passos 1 a 20: para `done`.
 
 ## Decisões
 - Não usar o Nextcloud; construir uma aplicação própria tendo Nextcloud e OpenCloud como referência.

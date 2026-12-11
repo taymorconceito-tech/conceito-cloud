@@ -37,3 +37,78 @@ export interface SenhaAppCriada extends SenhaAppResumo {
   usuario: string;
   senha: string;
 }
+
+export interface EspacoResumo {
+  id: string;
+  tipo: 'empresa' | 'pessoal';
+  nome: string;
+}
+
+export interface UsoDoDisco {
+  total: number;
+  livre: number;
+  /** Passou de 85% de uso. */
+  alerta: boolean;
+}
+
+export interface Item {
+  id: string;
+  /** Nulo na raiz do espaço. */
+  pastaId: string | null;
+  nome: string;
+  tipo: 'arquivo' | 'pasta';
+  tamanho: number;
+  etag: string;
+  mtime: string;
+}
+
+export interface Trilha {
+  id: string;
+  nome: string;
+}
+
+export interface PaginaDeItens {
+  trilha: Trilha[];
+  itens: Item[];
+  proximo: string | null;
+}
+
+export interface ItemEncontrado extends Item {
+  espacoId: string;
+  caminho: string;
+}
+
+export interface VersaoResumo {
+  id: string;
+  numero: number;
+  tamanho: number;
+  mtime: string;
+  /** Quando esta versão foi substituída. */
+  guardadaEm: string;
+}
+
+export interface ItemDaLixeira {
+  id: string;
+  espacoId: string;
+  nome: string;
+  tipo: 'arquivo' | 'pasta';
+  tamanho: number;
+  caminhoOriginal: string;
+  excluidoEm: string;
+}
+
+export interface MudancaResumo {
+  seq: number;
+  espacoId: string;
+  itemId: string;
+  tipo: 'create' | 'update' | 'move' | 'delete' | 'restore';
+  caminho: string;
+  etag: string | null;
+  quando: string;
+}
+
+export interface PaginaDeMudancas {
+  mudancas: MudancaResumo[];
+  posicao: number;
+  temMais: boolean;
+}

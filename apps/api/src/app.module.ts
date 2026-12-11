@@ -3,6 +3,7 @@ import { APP_FILTER } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { AcessoModule } from './acesso/acesso.module.js';
+import { ArquivosModule } from './arquivos/arquivos.module.js';
 import { opcoesDoBanco } from './banco/opcoes.js';
 import { FiltroDeErros } from './comum/erros.js';
 import type { Ambiente } from './config/ambiente.js';
@@ -19,6 +20,7 @@ import { SaudeController } from './saude/saude.controller.js';
     }),
     TypeOrmModule.forRootAsync({ inject: [AMBIENTE], useFactory: opcoesDoBanco }),
     AcessoModule,
+    ArquivosModule,
   ],
   controllers: [SaudeController],
   providers: [{ provide: APP_FILTER, useClass: FiltroDeErros }],
