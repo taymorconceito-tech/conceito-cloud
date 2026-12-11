@@ -8,13 +8,13 @@
 **Kanban:** https://claude.ai/artifact/6kMSXbum9GPA2XpWKj7Qwh (artifact 2e8b45a7-96cd-44bb-b6c3-af83504e6030, coleção `cards`, documentos `p01` a `p47`, campo `status`: backlog/todo/doing/review/done). Atualizar os cartões a cada etapa. Substitui o quadro antigo (905d9696-1c85-47ec-afdf-94ade13ad65b), inacessível nesta conta.
 
 ## Etapa atual
-4. Implementação (Fase 2). **M4 concluído** (passos 29 a 33). **Próximo: M5, passo 34** (programa de sincronização em Go: módulo, configuração e login).
+4. Implementação (Fase 2). M4 concluído. M5 em andamento: passos 34 (módulo Go, configuração, login) e 35 (cliente da API) concluídos. **Próximo: passo 36** (estado local em SQLite e varredura da pasta).
 
 ### Ao retomar
 - Abrir o projeto em **uma janela só**: em 2026-12-11 duas sessões do Claude fizeram o passo 31 ao mesmo tempo e uma sobrescreveu a outra.
 - **De outro PC:** conferir com `git status -sb` se há commits locais sem `git push`; se houver, reabrir este mesmo Codespace ou pedir ao usuário o `push` antes.
-- `cd /workspaces/conceito-cloud`; se faltar `node_modules`, `npm ci`; depois `npm test` (135 testes da api, 17 da web, 6 do funil, 9 do nginx).
-- Continuar no passo 34. Mover os cartões do kanban a cada passo.
+- `cd /workspaces/conceito-cloud`; se faltar `node_modules`, `npm ci`; depois `npm test` (135 testes da api, 17 da web, 6 do funil, 9 do nginx, mais os do Go). Só os do Go: `npm run test:sync`.
+- Continuar no passo 36. Os passos 36, 37 (motor de decisão) e 41 (bandeja) são independentes entre si. Mover os cartões do kanban a cada passo.
 - Regras de sempre seguem valendo: commits locais, pequenos, imperativo, **sem assinatura de IA**; **não dar `git push`** sem o usuário pedir; não instalar pacote fora do plano sem perguntar; segredos nunca no Git.
 
 ## Etapas
@@ -62,6 +62,8 @@
 - [x] 31. Sidecar `funil` (deploy/funil): liga o Funnel com link ativo, desliga sem nenhum
 - [x] 32. nginx de produção (deploy/nginx): `:80` completo, `:8443` só `/s/<token>`
 - [x] 33. Guia de uso (docs/guia-de-uso.md)
+- [x] 34. Módulo Go em `sync/`: `conceito-sync entrar`, `status` e `sair`; senha no Gerenciador de Credenciais
+- [x] 35. Cliente da API em Go (`sync/internal/nuvem`): mudanças, listagem, download e envio com retomada
 
 ## Versões conferidas na instalação (2026-12-11)
 - Mudaram de versão principal desde o plano, usamos a atual: react-router 8, firebase (web) 13, vite-plugin-pwa 2.
@@ -88,6 +90,10 @@
 - Links temporários `/s/<token>`: token só no URL, nunca no banco (guardamos o hash). 24 h por padrão, máximo `LINK_MAX_DIAS` (7). Senha opcional via HMAC + cookie por link. Pasta baixa como zip em streaming (`archiver`). Expirado → 410; revogado/excluído/dono inativo → 404; senha errada → limite (429). Mover item para outro espaço revoga o link.
 - `/internal/links/ativos` só responde pela rede interna do compose (trust proxy); o sidecar `funil` liga/desliga o Funnel por ele.
 - `funil`: script `sh` na imagem oficial do Tailscale, consulta a cada 60 s (um link novo pode levar até 1 min para abrir de fora). Desliga também se a API falhar 3 vezes seguidas ou se o serviço for parado. Está no perfil `tailscale` do compose até o passo 44 criar o serviço `tailscale`, que deve expor o socket em `/var/run/tailscale/tailscaled.sock` no volume `tailscale-socket`. O CLI 1.104.7 aceita `http://web:8443` como destino.
+- Sync, regra central: toda resposta que não é claramente da nossa api (rede caída, 502 do nginx, página de wi-fi, JSON estranho) vira `ErrSemConexao`, nunca "não existe". `Listar` devolve a pasta inteira ou um erro, nunca uma parte.
+- Sync: o endereço precisa ser https (menos em localhost) e redirecionamentos não são seguidos, porque a senha vai em toda requisição. Download confere o sha256 com a ETag; envio manda a ETag esperada (vazia = "não deve existir").
+- API: o HEAD de um envio tus já concluído devolve também `X-Conceito-Item`, `-Etag` e `-Criado`, para quem perdeu a resposta final.
+- Os testes do Go sobem a api de verdade (`sync/internal/servidorteste`), com banco e pasta descartáveis e duas contas; serve de base para o passo 42. `golang.org/x/sys` (já exigido pelo wincred) é usado direto para esconder a senha digitada.
 - Links na web (faltava no passo 30, feito junto do 33): "Criar link" no menu do item; "Links ativos" em Configurações, com cancelar.
 - O guia recomenda o rclone no Windows: a Microsoft descontinuou o WebClient (WebDAV nativo), que vem parado e tem limite de 50 MB, ajustável até cerca de 4 GB. No rclone use `vendor=owncloud`, que preserva as datas; `nextcloud` recusa o nosso endereço e `other` perde as datas. Testado com o rclone 1.76.1 real: copiar, conferir e montar (no Linux).
 - nginx: serviço `web` no compose, no host só em `127.0.0.1:8080`. Na 8443 o caminho é remontado a partir do que a expressão aceitou, e `/internal` dá 404 nas duas portas. O nginx não registra acessos (a api já registra, sem o token dos links).
@@ -98,12 +104,13 @@
 
 ## A conferir por uma pessoa
 - A aparência da interface (computador, celular, claro e escuro): não há navegador neste ambiente. As cores são uma proposta; trocam-se em `apps/web/src/estilo.css`, e o ícone em `apps/web/public`.
+- `conceito-sync entrar` num Windows de verdade: gravação no Gerenciador de Credenciais e senha oculta na digitação (aqui só foi compilado para Windows).
 - O guia de uso num Windows de verdade: WinFsp, rclone montado, atalho de inicialização, e a unidade nativa com o ajuste do registro.
 - Funnel real (ligar, abrir um link de fora, desligar): só com a conta do Tailscale, no passo 44. Nos testes o `tailscale` é simulado.
 - Login com o Firebase real, inclusive na PWA instalada no celular (o login por redirecionamento pode ser barrado por alguns navegadores).
 
 ## Kanban: cartões a mover
-- Nada pendente em 2026-12-11: o quadro novo já nasceu com os passos 1–30 em `done` e o 31 em `doing`; depois o 31 e o 32 foram para `done`, e depois o 33 para `done` e o 34 para `doing`.
+- Nada pendente em 2026-12-11: o quadro novo já nasceu com os passos 1–30 em `done` e o 31 em `doing`; depois o 31 e o 32 foram para `done`, e depois o 33 para `done` e o 34 para `doing`. Depois 34 e 35 para `done` e o 36 para `doing`.
 
 ## Decisões
 - Não usar o Nextcloud; construir uma aplicação própria tendo Nextcloud e OpenCloud como referência.
