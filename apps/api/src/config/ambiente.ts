@@ -15,6 +15,12 @@ const esquema = z.object({
   SESSAO_DIAS: z.coerce.number().int().min(1).max(90).default(7),
   /** Hash argon2id em base64 (o "$" do hash seria interpretado pelo compose). Vazio: desligado. */
   EMERGENCIA_SENHA_HASH: z.string().min(1).optional(),
+  /** Endereço público dos links, sem barra no fim. Vazio: a interface usa o endereço atual. */
+  LINKS_URL: z
+    .url()
+    .transform((u) => u.replace(/\/+$/, ''))
+    .optional(),
+  LINK_MAX_DIAS: z.coerce.number().int().min(1).max(30).default(7),
   VERSOES_MAX: z.coerce.number().int().min(1).default(10),
   VERSOES_DIAS: z.coerce.number().int().min(1).default(30),
   LIXEIRA_DIAS: z.coerce.number().int().min(1).default(30),

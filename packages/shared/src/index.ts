@@ -112,3 +112,17 @@ export interface PaginaDeMudancas {
   posicao: number;
   temMais: boolean;
 }
+
+export interface LinkResumo {
+  id: string;
+  nome: string;
+  criadoEm: string;
+  expiraEm: string;
+  comSenha: boolean;
+  downloads: number;
+}
+
+/** O endereço só aparece aqui, uma vez, na criação. */
+export interface LinkCriado extends LinkResumo {
+  url: string;
+}

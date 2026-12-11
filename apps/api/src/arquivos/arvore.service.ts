@@ -239,6 +239,15 @@ export class ArvoreService {
            ) UPDATE nodes SET space_id = $2 WHERE id IN (SELECT id FROM t)`,
           [no.id, d.espaco.id],
         );
+        // Um link feito para o espaço antigo não pode expor o que agora está em outro.
+        await op.em.query(
+          `WITH RECURSIVE t AS (
+             SELECT id FROM nodes WHERE id = $1
+             UNION ALL SELECT n.id FROM nodes n JOIN t ON n.parent_id = t.id
+           ) UPDATE share_links SET revogado_em = now()
+             WHERE revogado_em IS NULL AND node_id IN (SELECT id FROM t)`,
+          [no.id],
+        );
         // Itens que já estavam na lixeira seguem a pasta, senão ficariam no espaço antigo.
         await op.em.query(
           `UPDATE trash SET space_id = n.space_id FROM nodes n
