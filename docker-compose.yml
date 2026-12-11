@@ -43,6 +43,27 @@ services:
       retries: 5
     restart: unless-stopped
 
+  # Interface e entrada única: :80 para a rede privada, :8443 só para os links (deploy/nginx).
+  web:
+    build:
+      context: .
+      dockerfile: deploy/nginx/Dockerfile
+      args:
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
+    environment:
+      FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-sem-firebase.invalid}
+    # Só para manutenção no próprio mini PC; os aparelhos entram pelo Tailscale.
+    ports: ['127.0.0.1:8080:80']
+    depends_on: { api: { condition: service_healthy } }
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1/
+      interval: 10s
+      retries: 5
+    restart: unless-stopped
+
   # Liga o Tailscale Funnel (porta 8443) só enquanto houver link ativo.
   # O perfil deixa o serviço fora do desenvolvimento, onde não há Tailscale.
   funil:

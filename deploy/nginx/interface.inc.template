@@ -1,0 +1,11 @@
+# Cabeçalhos da interface web. As respostas da api e dos links trazem os seus.
+# Google e Firebase aparecem só por causa do login.
+add_header Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://apis.google.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self' data: blob:; media-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://${FIREBASE_AUTH_DOMAIN}; worker-src 'self' blob:; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Cross-Origin-Opener-Policy "same-origin-allow-popups" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+
+gzip on;
+gzip_proxied any;
+gzip_types text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml;

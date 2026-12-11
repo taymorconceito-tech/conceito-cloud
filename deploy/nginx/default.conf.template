@@ -1,0 +1,102 @@
+# nginx de produção (ADR 0004 e 0009).
+#   :80    tudo, só para a rede privada (Tailscale Serve)
+#   :8443  só /s/<token>, o único ponto que o Funnel expõe na internet
+# Só FIREBASE_AUTH_DOMAIN é trocado na subida; o resto com cifrão é variável do nginx.
+
+# Reconsulta o endereço da api: ele muda quando o contêiner é recriado.
+resolver 127.0.0.11 valid=10s ipv6=off;
+upstream api {
+    zone api 64k;
+    server api:3000 resolve;
+    keepalive 16;
+}
+
+# A api já registra os acessos, sem o token dos links (que é uma credencial).
+access_log off;
+server_tokens off;
+# Atrás do Tailscale o nginx não sabe o endereço público: redireciona só com o caminho.
+absolute_redirect off;
+
+proxy_http_version 1.1;
+proxy_set_header Connection "";
+proxy_set_header Host $http_host;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto https;
+# Arquivos de vários GB passam direto, sem cópia em disco no nginx.
+proxy_request_buffering off;
+proxy_buffering off;
+# Concluir um envio grande ou copiar uma pasta pode demorar sem trafegar nada.
+proxy_connect_timeout 5s;
+proxy_read_timeout 1h;
+proxy_send_timeout 1h;
+send_timeout 5m;
+
+server {
+    listen 80 default_server;
+    root /usr/share/nginx/html;
+
+    # O mime.types do nginx não conhece .mjs (leitor de PDF) nem .webmanifest (PWA).
+    include /etc/nginx/mime.types;
+    types {
+        text/javascript mjs;
+        application/manifest+json webmanifest;
+    }
+
+    client_max_body_size 0;
+    client_body_timeout 5m;
+
+    location ~ ^/(api|dav|health)(/|$) {
+        proxy_pass http://api;
+    }
+    location /s/ {
+        # O log de erros mostraria o token.
+        error_log /dev/stderr crit;
+        proxy_pass http://api;
+    }
+    # Só o funil usa, direto na api.
+    location ~ ^/internal(/|$) {
+        return 404;
+    }
+
+    # O Windows pergunta na raiz antes de montar a unidade de rede.
+    location = / {
+        if ($http_user_agent ~ "^(DavClnt|Microsoft-WebDAV)") {
+            return 302 /dav/;
+        }
+        include /etc/nginx/conf.d/interface.inc;
+        add_header Cache-Control "no-cache" always;
+        try_files /index.html =404;
+    }
+    location / {
+        include /etc/nginx/conf.d/interface.inc;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri /index.html;
+    }
+    # Nome com hash do conteúdo: nunca muda. Se não existe, é 404, não a página inicial.
+    location /assets/ {
+        include /etc/nginx/conf.d/interface.inc;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+}
+
+server {
+    listen 8443 default_server;
+    error_log /dev/stderr crit;
+
+    client_max_body_size 4k;
+    client_header_timeout 15s;
+    client_body_timeout 15s;
+
+    location / {
+        return 404;
+    }
+    # O caminho é remontado a partir do que foi conferido: nada além disto chega à api.
+    location ~ ^/s/([A-Za-z0-9_-]+)(/senha|/baixar)?$ {
+        limit_except GET POST {
+            deny all;
+        }
+        proxy_set_header Authorization "";
+        proxy_pass http://api/s/$1$2;
+    }
+}
