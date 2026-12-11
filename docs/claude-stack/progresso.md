@@ -8,18 +8,37 @@
 **Kanban:** https://claude.ai/artifact/Jpxcf5WMGymyHszc6E2tNN (artifact 905d9696-1c85-47ec-afdf-94ade13ad65b, coleção `cards`, colunas backlog/todo/doing/review/done). Atualizar os cartões a cada etapa.
 
 ## Etapa atual
-3. Plano: escrito. A aprovação final será dada no Codespace pela mensagem de CONTINUAR.md; a Fase 2 começa no M0, passo 1.
+4. Implementação (Fase 2, iniciada em 2026-12-11 no Codespace). M0 concluído; próximo: M1, passo 5.
 
 ## Etapas
 - [x] 0. Setup
 - [x] 1. Design doc (aprovado 2026-12-11; atualizado com Tailscale e links temporários)
 - [x] 2. Decisões de arquitetura (ADRs 0001–0009 + arquitetura.md; 0005–0009 aceitos via "segue com as recomendações")
-- [ ] 3. Plano (docs/claude-stack/plano-2026-12-11-conceito-cloud.md, aguardando aprovação)
+- [x] 3. Plano (docs/claude-stack/plano-2026-12-11-conceito-cloud.md, aprovado pela mensagem de CONTINUAR.md)
 - [ ] 4. Implementação
 - [ ] 5. QA
 - [ ] 6. Segurança
 - [ ] 7. Revisão
 - [ ] 8. Entrega
+
+## Passos do plano
+- [x] 1. Esqueleto do monorepo
+- [x] 2. docker-compose de desenvolvimento (`docker compose up` + `/health` 200 conferidos)
+- [x] 3. Configuração validada e logs
+- [x] 4. TypeORM e primeira migração
+
+## Versões conferidas na instalação (2026-12-11)
+- Mudaram de versão principal desde o plano, usamos a atual: react-router 8, firebase (web) 13, vite-plugin-pwa 2.
+- TypeScript fica em 6.0.x: ts-jest, typescript-eslint e @nestjs/swagger ainda não aceitam o 7.
+- Pacotes de apoio fora do plano, liberados pelo usuário: rxjs, reflect-metadata, pino-http, workbox-build, workbox-window, @testing-library/dom, @types/*, typescript-eslint, @tailwindcss/vite.
+- `npm audit`: 0 em produção; 18 moderados só em desenvolvimento (glob, via Jest 30.5). Rever quando o Jest atualizar.
+
+## Decisões tomadas na Fase 2
+- O Firebase é usado somente para autenticação (confirmado pelo usuário).
+- Em desenvolvimento os contêineres usam `node:26-slim` com o `node_modules` do Codespace (os binários nativos não servem no alpine). A produção usa alpine.
+
+## Kanban: cartões a mover
+- Passos 1 a 4 (M0): para `done`.
 
 ## Decisões
 - Não usar o Nextcloud; construir uma aplicação própria tendo Nextcloud e OpenCloud como referência.

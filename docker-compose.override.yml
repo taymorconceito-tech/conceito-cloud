@@ -1,0 +1,33 @@
+# Desenvolvimento: código montado com recarga automática. Rode `npm install` antes.
+services:
+  db:
+    ports: ['127.0.0.1:5432:5432']
+
+  api:
+    build: !reset null
+    image: node:26-slim
+    user: node
+    working_dir: /app
+    command: sh -c "npm run build -w @conceito/shared && npm run dev -w @conceito/api"
+    environment:
+      NODE_ENV: development
+    volumes: ['.:/app']
+    ports: ['127.0.0.1:3000:3000']
+    healthcheck:
+      test: node -e "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+
+  web:
+    image: node:26-slim
+    init: true
+    user: node
+    working_dir: /app
+    command: npm run dev -w @conceito/web
+    environment:
+      API_URL: http://api:3000
+    volumes: ['.:/app']
+    ports: ['127.0.0.1:5173:5173']
+    depends_on: { api: { condition: service_healthy } }
+    healthcheck:
+      test: node -e "fetch('http://127.0.0.1:5173/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 5s
+      retries: 20

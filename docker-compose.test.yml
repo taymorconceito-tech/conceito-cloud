@@ -1,0 +1,15 @@
+# Banco descartável para os testes (em memória). Sobe sozinho com `npm test`.
+name: conceito-teste
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: teste
+      POSTGRES_PASSWORD: teste
+    command: postgres -c fsync=off -c full_page_writes=off -c max_connections=300
+    ports: ['127.0.0.1:5433:5432']
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U teste
+      interval: 1s
+      retries: 60
