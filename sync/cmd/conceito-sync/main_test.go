@@ -2,13 +2,25 @@ package main
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"conceito-cloud/sync/internal/config"
 	"conceito-cloud/sync/internal/servidorteste"
 )
+
+func TestEnderecoQueLevaAOutraPagina(t *testing.T) {
+	s := httptest.NewServer(http.RedirectHandler("/login", http.StatusFound))
+	defer s.Close()
+	_, err := conferirConta(t.Context(), &config.Config{Servidor: s.URL, Usuario: "ana@exemplo.com"}, "x")
+	if err == nil || !strings.Contains(err.Error(), "outra página") {
+		t.Fatalf("veio %v", err)
+	}
+}
 
 func TestEntrarStatusESair(t *testing.T) {
 	s := servidorteste.Iniciar(t)

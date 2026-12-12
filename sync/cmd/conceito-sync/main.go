@@ -231,7 +231,9 @@ func sair(saida io.Writer) error {
 func explicar(err error) error {
 	switch {
 	case nuvem.TemStatus(err, 401):
-		return errors.New("e-mail ou senha de app incorretos, ou a senha foi revogada")
+		return errors.New("e-mail ou senha de app incorretos, ou a senha foi revogada. A senha de app é a que a nuvem cria em Configurações, e não a que você usa para entrar")
+	case nuvem.TemStatus(err, 301), nuvem.TemStatus(err, 302), nuvem.TemStatus(err, 303), nuvem.TemStatus(err, 307), nuvem.TemStatus(err, 308):
+		return errors.New("este endereço leva a outra página antes de chegar à nuvem, como uma tela de login. Confira o endereço")
 	case nuvem.TemStatus(err, 429):
 		return errors.New("muitas tentativas: espere 15 minutos")
 	case errors.Is(err, nuvem.ErrSemConexao):
