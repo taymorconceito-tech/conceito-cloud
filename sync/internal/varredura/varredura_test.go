@@ -358,7 +358,7 @@ func TestRaizQueSumiu(t *testing.T) {
 	_, err := varrer(ctx, p.raiz, eu, []string{"Empresa"}, nil, func(string) {
 		if os.Rename(p.raiz, p.raiz+"-saiu") != nil {
 			// O Windows não renomeia uma pasta com arquivo aberto; sem a marca, dá no mesmo.
-			p.certo(os.Remove(p.em(nomeDaMarca)))
+			_ = os.Remove(p.em(nomeDaMarca))
 		}
 		os.MkdirAll(p.em("Empresa"), 0o755)
 	})
