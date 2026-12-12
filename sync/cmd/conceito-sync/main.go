@@ -55,7 +55,7 @@ func executar(ctx context.Context, args []string, entrada io.Reader, saida io.Wr
 		// Clique duplo: sem conta ainda, a janela que se abriu serve para entrar.
 		if semConta() && cliqueDuplo() {
 			if err := entrar(ctx, nil, entrada, saida); err != nil {
-				return err
+				return falhaAoAbrir(err)
 			}
 		}
 		if cliqueDuplo() {

@@ -11,6 +11,7 @@ Para quem usa a nuvem no dia a dia. Nos exemplos, troque:
 |---|---|
 | Ver, enviar e baixar arquivos de vez em quando | [O navegador](#no-navegador) |
 | Acessar pelo celular | [O aplicativo no celular](#no-celular) |
+| Ter uma pasta no Windows que funciona sem internet | [O programa de sincronização](guia-de-sincronizacao.md) |
 | Ter a nuvem como uma unidade no Windows | [O rclone](#unidade-no-windows-com-o-rclone-recomendado) |
 | A mesma coisa, sem instalar nada | [A unidade de rede do Windows](#unidade-no-windows-sem-instalar-nada) |
 | Mandar um arquivo para alguém de fora | [Um link temporário](#mandar-um-arquivo-para-alguém-de-fora) |
