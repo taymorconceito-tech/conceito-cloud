@@ -1,6 +1,7 @@
 package servidorteste
 
 import (
+	"io"
 	"net"
 	"os/exec"
 	"path/filepath"
@@ -45,14 +46,27 @@ func IniciarSSH(t testing.TB, alvo string) SSH {
 	s.id = s.docker(append(args, "conceito-ssh-teste")...)
 	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", s.id).Run() })
 	s.Destino = s.docker("port", s.id, "22")
-	for range 50 {
-		if c, err := net.Dial("tcp", s.Destino); err == nil {
-			c.Close()
-			break
+	for range 100 {
+		if respondeSSH(s.Destino) {
+			return s
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+	t.Fatal("o servidor SSH de teste não subiu")
 	return s
+}
+
+// respondeSSH espera a saudação: o Docker aceita a conexão antes de o sshd existir.
+func respondeSSH(destino string) bool {
+	c, err := net.DialTimeout("tcp", destino, time.Second)
+	if err != nil {
+		return false
+	}
+	defer c.Close()
+	_ = c.SetReadDeadline(time.Now().Add(time.Second))
+	b := make([]byte, 4)
+	_, err = io.ReadFull(c, b)
+	return err == nil && string(b) == "SSH-"
 }
 
 // Rodar executa o comando como a pessoa o rodaria no servidor.
