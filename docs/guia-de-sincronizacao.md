@@ -30,7 +30,7 @@ Dentro da pasta há uma para cada espaço: **Empresa**, que é de todos, e **Pes
 | Tudo sincronizado | Os dois lados estão iguais |
 | Enviando e baixando | Espere antes de desligar, se tiver pressa de ver o arquivo em outro lugar |
 | Sem conexão | Continue trabalhando; tudo sobe quando a conexão voltar |
-| Pausado | Você pausou. Clique em **Retomar** |
+| Pausado | Você pausou. Clique em **Retomar**. Se o computador reiniciar, retoma sozinho |
 | Exclusões esperam sua confirmação | Veja [Muitas exclusões de uma vez](#muitas-exclusões-de-uma-vez) |
 | Itens ficaram de fora | Abra o menu para ver quais e por quê |
 
@@ -43,17 +43,22 @@ Se um excluiu e o outro editou, o arquivo editado fica.
 ### O que acontece ao excluir
 
 - Você exclui no computador: some da nuvem e dos outros computadores. Fica 30 dias na **Lixeira** da nuvem.
-- Alguém exclui na nuvem: o arquivo sai da sua pasta e vai para a Lixeira do Windows. Se ela não puder recebê-lo, fica 30 dias na pasta `.conceito-sync-excluidos`, dentro da pasta sincronizada.
+- Alguém exclui na nuvem: o arquivo sai da sua pasta e fica 30 dias em `.conceito-sync-excluidos`, dentro da pasta sincronizada. Não vai para a Lixeira do Windows, porque ela pode apagar arquivos grandes de vez sem avisar.
 
 ### Muitas exclusões de uma vez
 
-Se mais de 50 arquivos, ou mais de 20% deles, forem excluídos de uma vez, **tudo para** até você decidir no ícone:
+Se mais de 50 arquivos, ou mais de 20% deles, forem excluídos de uma vez (a partir de 5 arquivos), **tudo para** até você decidir no ícone:
 
 - **Trazer de volta:** foi engano. Os arquivos são restaurados.
 - **Excluir nos dois lados:** foi de propósito.
 
+### Quando o servidor é restaurado de um backup
+
+Os computadores percebem e comparam tudo de novo. O que só existia neles volta para a nuvem. Um arquivo editado depois do backup aparece duas vezes: a versão do backup, com o nome original, e a sua, como cópia de conflito. O que tinha sido excluído depois do backup pode reaparecer.
+
 ### O que não é sincronizado
 
+- Mudanças feitas por programas que devolvem ao arquivo o tamanho e a data de antes, como os cofres do VeraCrypt, não são enviadas. A nuvem também não passa por cima delas.
 - Arquivos temporários: os que começam com `~$` (Office aberto) ou terminam em `.tmp`, `desktop.ini` e `Thumbs.db`.
 - Atalhos de sistema (links e junções) e arquivos que estão só na internet em outro serviço.
 - Nomes que o Windows não aceita, como `con.txt` ou terminados em ponto.
@@ -76,7 +81,7 @@ Ao trocar de pasta, mova a antiga inteira para o lugar novo antes de rodar `entr
 
 **Atualizar o programa:** saia pelo ícone, troque o `conceito-sync.exe` pelo novo, no mesmo lugar, e abra.
 
-**Desinstalar:** desmarque **Iniciar com o Windows**, escolha **Sair**, rode `sair` como acima e apague as pastas `AppData\Local\ConceitoCloud` e `AppData\Roaming\ConceitoCloud`. No navegador, revogue a senha de app.
+**Desinstalar:** desmarque **Iniciar com o Windows**, escolha **Sair**, rode `sair` como acima e apague a pasta `AppData\Local\ConceitoCloud`. No navegador, revogue a senha de app.
 
 **Perdeu o computador?** Revogue a senha de app dele no navegador, em **Configurações**. Ele deixa de sincronizar, mas os arquivos que já estavam no disco continuam lá: por isso, ative a criptografia do Windows (BitLocker).
 
@@ -90,7 +95,7 @@ Ao trocar de pasta, mova a antiga inteira para o lugar novo antes de rodar `entr
 | Falta a pasta de um dos espaços | Alguém apagou ou renomeou `Empresa` ou `Pessoal`. Desfaça; se não der, crie a pasta vazia com o mesmo nome e escolha **Trazer de volta** |
 | Esta pasta já foi ligada a outra conta | Rode `entrar` e escolha outra pasta |
 | O programa já está aberto | Procure o ícone na setinha **^** |
-| Outro problema | Mande a quem cuida da nuvem o arquivo `AppData\Roaming\ConceitoCloud\sincronizacao.log`. Ele traz nomes de arquivos, mas não o conteúdo nem a senha |
+| Outro problema | Mande a quem cuida da nuvem o arquivo `AppData\Local\ConceitoCloud\sincronizacao.log`. Ele traz nomes de arquivos, mas não o conteúdo nem a senha |
 
 ## Para quem cuida da nuvem: gerar o programa
 

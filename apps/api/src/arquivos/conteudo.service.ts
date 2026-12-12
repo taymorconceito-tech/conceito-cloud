@@ -67,10 +67,13 @@ export class ConteudoService {
 
         // O nome gravado antes manda: enviar `a.TXT` sobre `a.txt` só troca o conteúdo.
         const destino = this.arvore.absoluto(d, atual.nome);
-        const [{ n }] = await op.em.query(
+        let [{ n }] = await op.em.query(
           'SELECT coalesce(max(n), 0) + 1 AS n FROM versions WHERE node_id = $1',
           [atual.id],
         );
+        // Sobra de uma queda de energia antes da confirmação: pode ser a única cópia do conteúdo
+        // anterior. Fica, com o número dela, até a reconciliação a registrar.
+        while (await this.disco.existe(this.disco.absoluto('.versoes', atual.id, String(n)))) n++;
         if (await this.disco.existe(destino)) {
           const vazio = atual.tamanho === 0;
           const caminhoVersao = join('.versoes', atual.id, String(n));
@@ -87,8 +90,6 @@ export class ConteudoService {
             });
           await this.salvarConteudo(op.em, atual, novo, mtime);
           const versao = this.disco.absoluto(caminhoVersao);
-          // Sobra de uma queda de energia antes da confirmação: não há registro dela no banco.
-          if (await this.disco.existe(versao)) await this.disco.apagarArquivo(versao);
           await op.substituir(destino, novo.caminho, versao);
           if (vazio) op.aposConfirmar(() => this.disco.apagarArquivo(versao));
         } else {

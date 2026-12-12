@@ -73,7 +73,7 @@ const (
 	// MoverLocal e MoverRemoto levam o item ID de Caminho para Destino, inclusive só renomear.
 	MoverLocal  TipoAcao = "mover-local"
 	MoverRemoto TipoAcao = "mover-remoto"
-	// ExcluirLocal manda Caminho para a lixeira do Windows; Hash é o conteúdo que pode ir.
+	// ExcluirLocal guarda Caminho entre os excluídos por 30 dias; Hash é o conteúdo que pode ir.
 	// ExcluirRemoto manda o item ID para a lixeira da nuvem; Etag é o conteúdo que pode ir.
 	// Em pastas, tudo o que havia dentro já foi tratado por ações anteriores: a pasta só sai se
 	// estiver vazia do que é sincronizado.

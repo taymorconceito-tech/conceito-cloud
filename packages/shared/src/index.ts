@@ -111,6 +111,8 @@ export interface PaginaDeMudancas {
   mudancas: MudancaResumo[];
   posicao: number;
   temMais: boolean;
+  /** Muda quando a nuvem é restaurada de um backup: o que o cliente sabia dela não vale mais. */
+  geracao: string;
 }
 
 export interface LinkResumo {

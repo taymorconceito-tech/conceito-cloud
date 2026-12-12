@@ -448,6 +448,9 @@ func TestRegistroAndaParaTras(t *testing.T) {
 	a.sincronizar()
 	certo(t, a.x.Estado.GravarPosicao(1<<40))
 	certo(t, a.x.Estado.SubstituirArvore(espacoDe(t, a, "Empresa"), nil))
+	if p := tipos(a.sincronizar()); strings.Trim(strings.ReplaceAll(p, "registrar", ""), " ") != "" { // só confere de novo
+		t.Error(p)
+	}
 	a.quieto()
 	if p, _, _ := a.x.Estado.Posicao(); p >= 1<<40 {
 		t.Error("ficou na posição", p)
@@ -600,4 +603,25 @@ func TestVoltouAntesDeExcluir(t *testing.T) {
 	if veio := tipos(a.sincronizar()); veio != "enviar" {
 		t.Error("virou", veio)
 	}
+}
+
+// Há programas que mudam o arquivo e devolvem a data (cofres do VeraCrypt, por exemplo). A varredura
+// não vê, mas a versão da nuvem não pode passar por cima.
+func TestMudouSemMudarData(t *testing.T) {
+	s := servidorteste.Iniciar(t)
+	a, b := novoPC(t, s, "Ana", 0), novoPC(t, s, "Beto", 1)
+	a.escrever("Empresa/cofre", "um")
+	a.sincronizar()
+	b.sincronizar()
+	info, err := os.Stat(b.abs("Empresa/cofre"))
+	certo(t, err)
+	certo(t, os.WriteFile(b.abs("Empresa/cofre"), []byte("B!"), 0o644))
+	certo(t, os.Chtimes(b.abs("Empresa/cofre"), info.ModTime(), info.ModTime()))
+	a.escrever("Empresa/cofre", "da Ana")
+	a.sincronizar()
+	_, _, err = b.ciclo()
+	certo(t, err)
+	b.tem("Empresa/cofre=B!")
+	b.sincronizar()
+	b.tem("Empresa/cofre=da Ana", "Empresa/cofre (conflito de Beto 2026-12-12 1030)=B!")
 }

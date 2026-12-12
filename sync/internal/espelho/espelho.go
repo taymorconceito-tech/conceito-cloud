@@ -92,7 +92,7 @@ func atualizarEspacos(ctx context.Context, c *nuvem.Cliente, e *estado.Estado) e
 		return fmt.Errorf("%w: resposta inesperada", nuvem.ErrSemConexao)
 	}
 	// Lida antes de qualquer listagem: o que mudar no meio volta no registro.
-	atual, err := c.PosicaoAtual(ctx)
+	atual, geracao, err := c.PosicaoAtual(ctx)
 	if err != nil {
 		return err
 	}
@@ -114,11 +114,14 @@ func atualizarEspacos(ctx context.Context, c *nuvem.Cliente, e *estado.Estado) e
 	if err != nil {
 		return err
 	}
-	// O registro andou para trás: a nuvem foi restaurada de um backup.
-	voltou := ok && atual < posicao
+	conhecida, err := e.Geracao()
+	if err != nil {
+		return err
+	}
 	return e.Transacao(func(tx estado.Tx) error {
-		if !ok || voltou {
-			if err := errors.Join(tx.SubstituirEspacos(nil), tx.GravarPosicao(atual)); err != nil {
+		// Outra geração, ou o registro andou para trás: a nuvem foi restaurada de um backup.
+		if !ok || geracao != conhecida || atual < posicao {
+			if err := tx.ComecarGeracao(geracao, atual); err != nil {
 				return err
 			}
 		}
@@ -131,7 +134,11 @@ func aplicarMudancas(ctx context.Context, c *nuvem.Cliente, e *estado.Estado) er
 	if err != nil {
 		return err
 	}
-	mudancas, posicao, err := c.Mudancas(ctx, desde)
+	geracao, err := e.Geracao()
+	if err != nil {
+		return err
+	}
+	mudancas, posicao, err := c.Mudancas(ctx, desde, geracao)
 	if err != nil || len(mudancas) == 0 {
 		return err
 	}

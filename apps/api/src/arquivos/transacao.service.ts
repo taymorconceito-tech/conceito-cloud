@@ -97,13 +97,15 @@ export class TransacaoService {
    */
   async executar<T>(fn: (op: Operacao) => Promise<T>): Promise<T> {
     let op: Operacao | undefined;
+    let xid = '';
     let resultado: T;
     try {
       resultado = await this.banco.transaction(async (em) => {
         await em.query('SELECT pg_advisory_xact_lock($1)', [TRAVA_DE_ESCRITA]);
+        [{ xid }] = await em.query('SELECT pg_current_xact_id()::text AS xid');
         op = new Operacao(em, this.disco);
         try {
-          return await fn(op);
+          return (resultado = await fn(op));
         } catch (e) {
           // Ainda com a trava: ninguém vê o disco pela metade.
           await op.reverterDisco(this.log);
@@ -112,11 +114,30 @@ export class TransacaoService {
         }
       });
     } catch (e) {
-      // Aqui só sobra falha na própria confirmação do banco.
-      await op?.reverterDisco(this.log);
-      throw e;
+      if (!op) throw e;
+      // Falhou na própria confirmação. Se só a resposta se perdeu, o banco já tem a mudança, e
+      // desfazer o disco trocaria o conteúdo novo pelo antigo.
+      const fim = await this.desfecho(xid);
+      if (fim === 'aborted') await op.reverterDisco(this.log);
+      if (fim !== 'committed') throw e;
+      resultado = resultado!;
     }
     await op!.concluir(this.log);
     return resultado;
+  }
+
+  /** Como a transação terminou. Sem resposta do banco, nada se desfaz: a reconciliação acerta. */
+  private async desfecho(xid: string): Promise<string | null> {
+    for (let n = 0; n < 10; n++) {
+      if (n) await new Promise((ok) => setTimeout(ok, 500));
+      try {
+        const [{ fim }] = await this.banco.query('SELECT pg_xact_status($1::xid8) AS fim', [xid]);
+        if (fim !== 'in progress') return fim;
+      } catch {
+        // O banco ainda está voltando.
+      }
+    }
+    this.log.error('O banco não disse se a última alteração valeu; o disco ficou como estava');
+    return null;
   }
 }

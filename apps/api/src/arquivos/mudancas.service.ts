@@ -16,10 +16,11 @@ export class MudancasService {
    * `desde`, devolve apenas a posição atual: o cliente a guarda e então lista a árvore.
    */
   async desde(usuario: Usuario, desde: number | null, limite: number): Promise<PaginaDeMudancas> {
+    const [{ geracao }] = await this.banco.query('SELECT geracao FROM nuvem');
     const repo = this.banco.getRepository(Mudanca);
     if (desde === null) {
       const [{ seq }] = await this.banco.query('SELECT coalesce(max(seq), 0) AS seq FROM changes');
-      return { mudancas: [], posicao: Number(seq), temMais: false };
+      return { mudancas: [], posicao: Number(seq), temMais: false, geracao };
     }
     const espacos = (await this.espacos.doUsuario(usuario)).map((e) => e.id);
     const linhas = await repo.find({
@@ -40,6 +41,7 @@ export class MudancasService {
       })),
       posicao: pagina.length ? Number(pagina.at(-1)!.seq) : desde,
       temMais: linhas.length > limite,
+      geracao,
     };
   }
 }

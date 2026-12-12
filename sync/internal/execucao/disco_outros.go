@@ -43,4 +43,4 @@ func moverSemTrocar(de, para string) error {
 
 func emUso(error) bool { return false }
 
-func naLixeira(string) bool { return false }
+func trocar(novo, atual string) error { return os.Rename(novo, atual) }

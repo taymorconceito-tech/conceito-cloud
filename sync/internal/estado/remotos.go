@@ -42,6 +42,27 @@ func (o operacoes) GravarPosicao(posicao int64) error {
 	return err
 }
 
+// Geracao é a da nuvem de que vieram a árvore e a base. Vazia se ainda não há nenhuma.
+func (o operacoes) Geracao() (geracao string, err error) {
+	err = o.q.QueryRow("SELECT geracao FROM geral").Scan(&geracao)
+	return geracao, traduzir(err)
+}
+
+// ComecarGeracao esquece tudo o que se sabia da nuvem, inclusive a base: com ela, o que a nuvem
+// perdeu pareceria excluído lá, e o que voltou ao antigo pareceria editado. Sem ela, os dois lados
+// são comparados de novo, e o que difere vira cópia de conflito.
+func (o operacoes) ComecarGeracao(geracao string, posicao int64) error {
+	return o.atomico(func(o operacoes) error {
+		for _, c := range []string{"DELETE FROM base", "DELETE FROM espacos", "DELETE FROM envios"} {
+			if _, err := o.exec(c); err != nil {
+				return err
+			}
+		}
+		_, err := o.exec("UPDATE geral SET geracao = ?, posicao = ?", geracao, posicao)
+		return err
+	})
+}
+
 // Espacos em ordem de nome.
 func (o operacoes) Espacos() ([]Espaco, error) {
 	return consultar(o, func(scan func(...any) error) (e Espaco, err error) {

@@ -27,8 +27,8 @@ describe('migrações', () => {
 
   it('sobe, desce e sobe de novo num banco limpo', async () => {
     await ds.runMigrations();
-    expect(await tabelas()).toBe(entidades.length);
-    await ds.undoLastMigration();
+    expect(await tabelas()).toBe(entidades.length + 1); // + nuvem, que não é entidade
+    for (const _ of ds.migrations) await ds.undoLastMigration();
     expect(await tabelas()).toBe(0);
     await ds.runMigrations();
   });

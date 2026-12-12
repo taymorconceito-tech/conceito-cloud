@@ -16,7 +16,9 @@ import (
 type Servidor struct {
 	URL string `json:"url"`
 	// Dados é a DATA_DIR do servidor.
-	Dados  string `json:"dados"`
+	Dados string `json:"dados"`
+	// Banco é o nome do banco dele, no PostgreSQL de testes.
+	Banco  string `json:"banco"`
 	Contas []struct {
 		Usuario string `json:"usuario"`
 		Senha   string `json:"senha"`

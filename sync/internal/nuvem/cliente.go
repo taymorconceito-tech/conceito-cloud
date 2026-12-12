@@ -285,19 +285,23 @@ type Mudanca struct {
 }
 
 // PosicaoAtual deve ser lida antes de listar a árvore: o que mudar durante a listagem volta
-// depois em Mudancas, em vez de se perder.
-func (c *Cliente) PosicaoAtual(ctx context.Context) (int64, error) {
+// depois em Mudancas, em vez de se perder. A geração muda quando a nuvem é restaurada de um backup:
+// aí nada do que se sabia dela vale.
+func (c *Cliente) PosicaoAtual(ctx context.Context) (posicao int64, geracao string, err error) {
 	p, err := c.mudancas(ctx, "")
-	return p.Posicao, err
+	return p.Posicao, p.Geracao, err
 }
 
-// Mudancas devolve tudo depois de `desde`, em ordem, e a nova posição.
-func (c *Cliente) Mudancas(ctx context.Context, desde int64) ([]Mudanca, int64, error) {
+// Mudancas devolve tudo depois de `desde`, em ordem, e a nova posição. Só vale para a geração dada.
+func (c *Cliente) Mudancas(ctx context.Context, desde int64, geracao string) ([]Mudanca, int64, error) {
 	todas := []Mudanca{}
 	for {
 		p, err := c.mudancas(ctx, "?limite=1000&since="+strconv.FormatInt(desde, 10))
 		if err != nil {
 			return nil, 0, err
+		}
+		if p.Geracao != geracao {
+			return nil, 0, fmt.Errorf("%w: a nuvem foi restaurada agora", ErrSemConexao)
 		}
 		todas = append(todas, p.Mudancas...)
 		desde = p.Posicao
@@ -311,12 +315,13 @@ type paginaDeMudancas struct {
 	Mudancas []Mudanca `json:"mudancas"`
 	Posicao  int64     `json:"posicao"`
 	TemMais  bool      `json:"temMais"`
+	Geracao  string    `json:"geracao"`
 }
 
 func (c *Cliente) mudancas(ctx context.Context, consulta string) (paginaDeMudancas, error) {
 	var p paginaDeMudancas
 	err := c.json(ctx, "GET", "/changes"+consulta, nil, &p)
-	if err == nil && p.Mudancas == nil {
+	if err == nil && (p.Mudancas == nil || p.Geracao == "") {
 		err = fmt.Errorf("%w: resposta inesperada", ErrSemConexao)
 	}
 	return p, err

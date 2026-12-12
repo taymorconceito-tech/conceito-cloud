@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -25,13 +26,18 @@ type Config struct {
 	Pasta string `json:"pasta"`
 }
 
-// Diretorio é onde ficam a configuração e o estado local (no Windows, %AppData%\ConceitoCloud).
+// Diretorio é onde ficam a configuração e o estado local (no Windows, %LocalAppData%\ConceitoCloud). Não
+// em %AppData%: com perfil móvel ele vai de um computador a outro, e cada um precisa do seu estado.
 // CONCEITO_SYNC_DIR permite outro lugar, para testes e para manter duas contas separadas.
 func Diretorio() (string, error) {
 	if d := os.Getenv("CONCEITO_SYNC_DIR"); d != "" {
 		return filepath.Abs(d)
 	}
-	base, err := os.UserConfigDir()
+	lugar := os.UserConfigDir
+	if runtime.GOOS == "windows" {
+		lugar = os.UserCacheDir
+	}
+	base, err := lugar()
 	if err != nil {
 		return "", err
 	}

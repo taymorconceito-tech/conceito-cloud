@@ -69,12 +69,9 @@ const (
 	guardaDosExcluidos = 30 * 24 * time.Hour
 )
 
-// descartar manda para a lixeira do sistema. Se ela não puder receber, guarda o item por 30 dias
-// numa pasta escondida da sincronização. Nunca apaga de vez.
+// descartar guarda o item por 30 dias numa pasta que não é sincronizada. Não usa a lixeira do
+// Windows: conforme o tamanho e a configuração, ela apaga de vez e ainda responde que deu certo.
 func descartar(raiz, abs string) error {
-	if naLixeira(abs) {
-		return nil
-	}
 	pasta := filepath.Join(raiz, pastaDosExcluidos)
 	if err := os.MkdirAll(pasta, 0o755); err != nil {
 		return err

@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
-	"syscall"
-	"unsafe"
 
 	"golang.org/x/sys/windows"
 
@@ -58,40 +56,29 @@ func emUso(err error) bool {
 		errors.Is(err, windows.ERROR_ACCESS_DENIED) || errors.Is(err, fs.ErrExist)
 }
 
-var shFileOperation = windows.NewLazySystemDLL("shell32.dll").NewProc("SHFileOperationW")
-
-// operacaoDoShell é a SHFILEOPSTRUCTW de 64 bits.
-type operacaoDoShell struct {
-	janela         uintptr
-	funcao         uint32
-	de, para       *uint16
-	opcoes         uint16
-	abortada       int32
-	nomes          uintptr
-	tituloDaJanela *uint16
-}
-
-// naLixeira tenta a lixeira do Windows e diz se conseguiu. Só em disco fixo: nos outros não há
-// lixeira, e o Windows apagaria de vez. Ela também não aceita caminhos longos.
-func naLixeira(abs string) bool {
-	if unsafe.Sizeof(uintptr(0)) != 8 || len(abs) >= windows.MAX_PATH {
-		return false
-	}
-	volume, err := windows.UTF16PtrFromString(filepath.VolumeName(abs) + `\`)
-	if err != nil || windows.GetDriveType(volume) != windows.DRIVE_FIXED {
-		return false
-	}
-	lista, err := syscall.UTF16FromString(abs)
+// trocar põe novo no lugar de atual, de uma vez. Só volta com a troca gravada no disco: o estado
+// registra em seguida que ela aconteceu.
+func trocar(novo, atual string) error {
+	d, err := windows.UTF16PtrFromString(varredura.Longo(novo))
 	if err != nil {
-		return false
+		return err
 	}
-	lista = append(lista, 0) // a lista termina com dois zeros
-	const (
-		excluir       = 3
-		silencioso    = 0x0004 | 0x0010 | 0x0200 | 0x0400 // sem progresso, perguntas nem erros
-		permiteVoltar = 0x0040
-	)
-	op := operacaoDoShell{funcao: excluir, de: &lista[0], opcoes: silencioso | permiteVoltar}
-	r, _, _ := shFileOperation.Call(uintptr(unsafe.Pointer(&op)))
-	return r == 0 && op.abortada == 0
+	p, err := windows.UTF16PtrFromString(varredura.Longo(atual))
+	if err != nil {
+		return err
+	}
+	const opcoes = windows.MOVEFILE_REPLACE_EXISTING | windows.MOVEFILE_WRITE_THROUGH
+	err = windows.MoveFileEx(d, p, opcoes)
+	if errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+		// O Windows não substitui um arquivo marcado como somente leitura.
+		if a, e := windows.GetFileAttributes(p); e == nil && a&windows.FILE_ATTRIBUTE_READONLY != 0 {
+			if e := windows.SetFileAttributes(p, a&^windows.FILE_ATTRIBUTE_READONLY); e == nil {
+				err = windows.MoveFileEx(d, p, opcoes)
+			}
+		}
+	}
+	if err != nil {
+		return &fs.PathError{Op: "substituir", Path: atual, Err: err}
+	}
+	return nil
 }

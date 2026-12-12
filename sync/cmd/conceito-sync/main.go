@@ -152,6 +152,10 @@ func entrar(ctx context.Context, args []string, entrada io.Reader, saida io.Writ
 	if err := c.Gravar(dir); err != nil {
 		return err
 	}
+	if anterior.Servidor != "" && (anterior.Servidor != c.Servidor || anterior.Usuario != c.Usuario) {
+		// A senha da conta anterior não serve mais para nada aqui. Se não der para apagar, paciência.
+		_ = cofre.Apagar(anterior.Servidor, anterior.Usuario)
+	}
 	fmt.Fprintf(saida, "Pronto, %s. A pasta da nuvem neste computador é %s\n", quem.Nome, c.Pasta)
 	return nil
 }

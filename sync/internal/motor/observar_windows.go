@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"unsafe"
 
@@ -54,11 +55,17 @@ func observar(ctx context.Context, raiz string, comecou, mudou func()) error {
 
 	// Mais de 64 KB não funciona em pastas de rede. Alinhado em 4 bytes, como a API exige.
 	buffer := make([]uint32, 16<<10)
+	// O Windows escreve aqui enquanto o Go roda: a memória não pode mudar de lugar.
+	var preso runtime.Pinner
+	defer preso.Unpin()
+	preso.Pin(&buffer[0])
+	op := new(windows.Overlapped)
+	preso.Pin(op)
 	const mudancas = windows.FILE_NOTIFY_CHANGE_FILE_NAME | windows.FILE_NOTIFY_CHANGE_DIR_NAME |
 		windows.FILE_NOTIFY_CHANGE_SIZE | windows.FILE_NOTIFY_CHANGE_LAST_WRITE
 	for primeira := true; ; primeira = false {
 		_ = windows.ResetEvent(chegou)
-		op := &windows.Overlapped{HEvent: chegou}
+		*op = windows.Overlapped{HEvent: chegou}
 		err := windows.ReadDirectoryChanges(pasta, (*byte)(unsafe.Pointer(&buffer[0])), uint32(len(buffer)*4), true, mudancas, nil, op, 0)
 		if err != nil {
 			return fmt.Errorf("a observação falhou: %w", err)

@@ -40,6 +40,8 @@ const ESQUEMA = `
   CREATE TABLE spaces (id uuid PRIMARY KEY, raiz text);
   CREATE TABLE nodes (id uuid PRIMARY KEY, space_id uuid, parent_id uuid, nome text, tipo text,
     sha256 text, tamanho bigint, excluido_em timestamptz);
+  CREATE TABLE nuvem (geracao uuid DEFAULT gen_random_uuid());
+  INSERT INTO nuvem DEFAULT VALUES;
   CREATE TABLE versions (node_id uuid, n int, sha256 text, tamanho bigint, caminho text);`;
 
 before(async () => {
@@ -118,6 +120,10 @@ test('restaura do zero, com donos e datas, e só no que está vazio', () => {
   assert.equal(retrato('novo'), retrato('dados'));
   const tudo = 'SELECT md5(string_agg(n::text, chr(10) ORDER BY id)) FROM nodes n';
   assert.equal(sql(tudo, 'outro'), sql(tudo));
+  // Os computadores precisam notar que a nuvem voltou no tempo.
+  const geracao = 'SELECT geracao FROM nuvem';
+  assert.match(sql(geracao, 'outro'), /^[0-9a-f-]{36}$/);
+  assert.notEqual(sql(geracao, 'outro'), sql(geracao));
 });
 
 test('o teste de restauração acusa arquivos que não batem com o banco', () => {

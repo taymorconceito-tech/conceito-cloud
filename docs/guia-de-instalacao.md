@@ -196,6 +196,8 @@ docker compose logs --tail 30 backup         # o motivo
 
 6. Desligue de novo a expiração da chave no painel (**Disable key expiry**).
 
+Os programas de sincronização percebem a restauração sozinhos: devolvem à nuvem o que só existia nos computadores, e o que foi editado depois do backup vira cópia de conflito.
+
 Para recuperar só um arquivo, não é preciso nada disto: use a **Lixeira** ou as **Versões** na própria nuvem.
 
 ## Atualizar

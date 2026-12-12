@@ -127,7 +127,10 @@ func TestContraANuvem(t *testing.T) {
 	}
 
 	t.Run("envia, lista, baixa e vê as mudanças", func(t *testing.T) {
-		desde := feito[int64](t)(c.PosicaoAtual(ctx))
+		desde, geracao, err := c.PosicaoAtual(ctx)
+		if err != nil || geracao == "" {
+			t.Fatal(geracao, err)
+		}
 		dados := aleatorio(2<<20 + 5)
 		e := feito[Enviado](t)(enviar(t, "ação & cia.bin", dados, Envio{}))
 		if !e.Criado || e.Etag != hash(dados) {
@@ -161,7 +164,7 @@ func TestContraANuvem(t *testing.T) {
 		if _, err := c.Item(ctx, e.ItemID); !TemStatus(err, 404) {
 			t.Fatalf("%v", err)
 		}
-		m, nova, err := c.Mudancas(ctx, desde)
+		m, nova, err := c.Mudancas(ctx, desde, geracao)
 		var tipos []string
 		for _, x := range m {
 			tipos = append(tipos, x.Tipo)
@@ -353,7 +356,7 @@ func TestRespostasDeTerceiros(t *testing.T) {
 		responder = r
 		_, e1 := c.Quem(ctx)
 		_, e2 := c.Listar(ctx, Local{EspacoID: "e"})
-		_, _, e3 := c.Mudancas(ctx, 1)
+		_, _, e3 := c.Mudancas(ctx, 1, "g")
 		for _, err := range []error{e1, e2, e3} {
 			if !errors.Is(err, ErrSemConexao) {
 				t.Errorf("%s: %v", nome, err)

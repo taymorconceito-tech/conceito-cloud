@@ -259,6 +259,24 @@ func (r *rodada) ver(l modelo.Local) {
 	r.vistos[modelo.Chave(l.Caminho)] = l
 }
 
+func (r *rodada) esquecer(c modelo.Caminho) {
+	r.trava.Lock()
+	defer r.trava.Unlock()
+	delete(r.vistos, modelo.Chave(c))
+}
+
+// semData faz a próxima varredura ler o arquivo: há programas que o mudam sem mudar tamanho nem data.
+func (r *rodada) semData(id string) error {
+	return r.gravar(func(tx estado.Tx) error {
+		b, tem, err := tx.ItemDaBase(id)
+		if err != nil || !tem {
+			return err
+		}
+		b.Mtime = time.Time{}
+		return tx.GravarBase(b)
+	})
+}
+
 // ---------- conferências ----------
 
 // naNuvem devolve o item se ele ainda está no caminho da ação, com o conteúdo esperado.
@@ -424,14 +442,20 @@ func (r *rodada) baixar(ctx context.Context, a modelo.Acao) error {
 	if err != nil {
 		return err
 	}
+	if a.Hash != "" {
+		r.esquecer(a.Caminho) // o que vai ser substituído é lido de novo, e não só pela data
+	}
 	p, err := conferir()
 	if err != nil {
+		if a.Hash != "" && errors.Is(err, ErrMudou) {
+			err = errors.Join(err, r.semData(a.ID))
+		}
 		return err
 	}
 	if a.Hash == "" {
 		err = moverSemTrocar(tmp.Name(), p.abs)
 	} else {
-		err = os.Rename(tmp.Name(), p.abs)
+		err = trocar(tmp.Name(), p.abs)
 	}
 	if err != nil {
 		return err

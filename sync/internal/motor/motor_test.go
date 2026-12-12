@@ -9,6 +9,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -388,5 +389,61 @@ func TestAceitarValeParaAsPastas(t *testing.T) {
 	plano.Acoes = append(plano.Acoes, modelo.Acao{Tipo: modelo.ExcluirLocal, ID: "outro"})
 	if !conferir() {
 		t.Error("excluiu o que a pessoa não viu")
+	}
+}
+
+// A nuvem volta de um backup com os computadores desligados, e mudanças novas alcançam a posição que
+// eles conheciam. O que só existe neles tem de continuar existindo.
+func TestNuvemRestaurada(t *testing.T) {
+	for _, alcancou := range []bool{false, true} {
+		t.Run(fmt.Sprint("alcançou=", alcancou), func(t *testing.T) {
+			s := servidorteste.Iniciar(t)
+			sh := func(c string) {
+				t.Helper()
+				if o, err := exec.Command("bash", "-c", "set -eo pipefail; "+c).CombinedOutput(); err != nil {
+					t.Fatalf("%v: %s", err, o)
+				}
+			}
+			a, b := novoPC(t, s, 0), novoPC(t, s, 1)
+			for i := range 30 {
+				a.escrever(fmt.Sprintf("Empresa/f%02d", i), fmt.Sprint("x", i))
+			}
+			a.escrever("Empresa/contrato.txt", "versão 1")
+			ate(t, "b tem tudo", func() bool { return len(b.arvore()) == 31 })
+			banco, copia := "docker exec -i conceito-teste-db-1 ", t.TempDir()
+			sh(fmt.Sprintf("%s pg_dump -U teste -Fc %s > %s/b; cp -a %s %s/dados", banco, s.Banco, copia, s.Dados, copia))
+
+			a.escrever("Empresa/contrato.txt", "versão 2, depois do backup")
+			a.escrever("Empresa/novo.txt", "criado depois do backup")
+			ate(t, "b tem as novidades", func() bool {
+				v := b.arvore()
+				return len(v) == 32 && slices.Contains(v, "Empresa/contrato.txt=versão 2, depois do backup")
+			})
+			a.ateEstar(modelo.Sincronizado)
+			b.ateEstar(modelo.Sincronizado)
+			a.parar()
+			b.parar()
+
+			mais := ""
+			if alcancou {
+				mais = "INSERT INTO changes (space_id, node_id, tipo, caminho, etag) SELECT space_id, node_id, tipo, caminho, etag FROM changes"
+			}
+			sh(fmt.Sprintf(`%s pg_restore -U teste --clean --if-exists --single-transaction -d %s < %s/b
+				rm -rf %s/{arquivos,.versoes,.lixeira}; cp -a %s/dados/. %s/
+				%s psql -q -U teste -d %s -c 'UPDATE nuvem SET geracao = gen_random_uuid()' -c '%s'`,
+				banco, s.Banco, copia, s.Dados, copia, s.Dados, banco, s.Banco, mais))
+
+			a.ligar(s.Contas[0].Senha)
+			b.ligar(s.Contas[1].Senha)
+			convergir(t, a, b)
+			for _, p := range []*pc{a, b} {
+				j := strings.Join(p.arvore(), "\n")
+				for _, quer := range []string{"=versão 1", "=versão 2, depois do backup", "Empresa/novo.txt=criado depois do backup", "Empresa/f29=x29"} {
+					if !strings.Contains(j, quer) {
+						t.Errorf("falta %q em\n%s", quer, j)
+					}
+				}
+			}
+		})
 	}
 }

@@ -30,12 +30,12 @@ O programa de sincronização para Windows (Go, ADR 0001) mantém uma pasta loca
 | igual | mudou | baixa (para `.tmp` local e troca atômica) |
 | mudou | mudou (conteúdo diferente) | **conflito**: mantém a do servidor no nome original e salva a local como `Nome (conflito de <usuário> AAAA-MM-DD HHMM).ext`, e envia essa cópia também |
 | apagou | igual | apaga no servidor (vai para a lixeira do servidor) |
-| igual | apagou | move o arquivo local para a lixeira do Windows (não apaga direto) |
+| igual | apagou | move o arquivo local para `.conceito-sync-excluidos`, por 30 dias (revisto em 2026-12-12: a lixeira do Windows pode apagar de vez e responder que deu certo) |
 | apagou | mudou | restaura do servidor (a edição vence a exclusão) |
 | mudou | apagou | reenvia (a edição vence a exclusão) |
 
 **Proteções:**
-- **Exclusão em massa:** mais de 50 exclusões, ou mais de 20% dos arquivos, num ciclo **pausa** a sincronização e pede confirmação no ícone da bandeja.
+- **Exclusão em massa:** mais de 50 exclusões, ou mais de 20% dos arquivos (a partir de 5), num ciclo **pausa** a sincronização e pede confirmação no ícone da bandeja.
 - **Renomear e mover** são detectados (mesmo hash e tamanho) e aplicados como movimento, não como apagar e criar.
 - **Arquivos ignorados:** temporários do Office (`~$*`), `desktop.ini`, `Thumbs.db`, `*.tmp`. Arquivos abertos e bloqueados são tentados de novo depois.
 - **Nomes inválidos no Windows** vindos do servidor são recusados com aviso, nunca renomeados em silêncio.

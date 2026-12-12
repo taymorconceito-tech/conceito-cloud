@@ -88,6 +88,8 @@ CREATE TABLE envios (
 	tamanho INTEGER NOT NULL,
 	mtime INTEGER
 ) STRICT;
+`, `
+ALTER TABLE geral ADD COLUMN geracao TEXT NOT NULL DEFAULT '';
 `}
 
 // Estado pode ser usado por várias goroutines. Cada método é atômico; para juntar vários, use

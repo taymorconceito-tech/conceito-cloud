@@ -99,7 +99,7 @@ try {
     const app = await (await chamar('senhas-app', { nome: 'teste' }, cookie)).json();
     contas.push({ usuario, senha: app.senha });
   }
-  console.log(JSON.stringify({ url, dados, contas }));
+  console.log(JSON.stringify({ url, dados, banco, contas }));
 } catch (e) {
   console.error(e);
   await fechar(1);

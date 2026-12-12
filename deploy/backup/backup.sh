@@ -137,6 +137,9 @@ restaurar() {
   # Os arquivos primeiro: se parar no meio, o banco continua vazio e a api não sobe pela metade.
   restic restore "$(parte "$rodada" "$DADOS"):$DADOS" --target "$DADOS" --verify || return 1
   restic dump --quiet "$(parte "$rodada" /banco.dump)" /banco.dump | pg_restore --no-owner --no-privileges --exit-on-error --single-transaction -d "$PGDATABASE" || return 1
+  # Avisa os computadores que a nuvem voltou no tempo. Sem isto, eles trocariam as edições feitas
+  # depois do backup pelas antigas.
+  psql -qv ON_ERROR_STOP=1 -c 'UPDATE nuvem SET geracao = gen_random_uuid()' || { erro 'NÃO suba a nuvem: falhou a marca da restauração. Esvazie o banco e a pasta de dados e tente de novo'; return 1; }
   log 'restaurado. O .env da época: docker compose run --rm backup mostrar-env'
 }
 

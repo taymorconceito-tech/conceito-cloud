@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readdir, stat, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
 import request from 'supertest';
@@ -49,6 +49,32 @@ describe('gravar e versões', () => {
     await a.enviar('igual.txt', 'x');
     expect(await versoes(id)).toEqual([]);
     expect(await a.mudancas(antes)).toEqual([]);
+  });
+
+  it('se só a resposta da confirmação se perde, o conteúdo novo fica', async () => {
+    const id = await a.arquivo('resposta.txt', 'antes');
+    const real = t.banco.transaction.bind(t.banco) as (f: unknown) => Promise<unknown>;
+    const espiao = jest.spyOn(t.banco, 'transaction').mockImplementationOnce(async (f: unknown) => {
+      await real(f);
+      throw new Error('a conexão caiu');
+    });
+    const r = await a.enviar('resposta.txt', 'depois');
+    espiao.mockRestore();
+    expect(r.get('X-Conceito-Item')).toBe(id);
+    expect(await a.lerDisco('resposta.txt')).toBe('depois');
+    expect(await versoes(id)).toHaveLength(1);
+  });
+
+  it('não apaga a versão que sobrou de uma queda de energia', async () => {
+    const id = await a.arquivo('apagao.txt', 'anterior');
+    // Caiu entre a troca no disco e a confirmação no banco.
+    const pasta = join(t.dados, '.versoes', id);
+    await mkdir(pasta, { recursive: true });
+    await rename(a.noDisco('apagao.txt'), join(pasta, '1'));
+    await writeFile(a.noDisco('apagao.txt'), 'novo');
+    await a.enviar('apagao.txt', 'novo');
+    expect(await a.lerDisco('apagao.txt')).toBe('novo');
+    expect(await readFile(join(pasta, '1'), 'utf8')).toBe('anterior');
   });
 
   it('ETag vazia quer dizer que o arquivo não deve existir', async () => {
