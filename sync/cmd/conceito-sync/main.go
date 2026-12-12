@@ -20,6 +20,8 @@ import (
 const uso = `Uso: conceito-sync <comando>
 
   entrar   liga este computador à nuvem (pede o endereço, o e-mail e a senha de app)
+  abrir    sincroniza, com um ícone ao lado do relógio (é o que um clique duplo faz)
+  rodar    sincroniza sem ícone, mostrando o andamento aqui, até Ctrl+C
   status   mostra a conta e confere a conexão
   sair     esquece a conta neste computador; os arquivos da pasta ficam
 `
@@ -45,7 +47,23 @@ func executar(ctx context.Context, args []string, entrada io.Reader, saida io.Wr
 		return status(ctx, saida)
 	case "sair":
 		return sair(saida)
-	case "", "ajuda", "-h", "--help":
+	case "abrir":
+		return abrir(ctx, saida)
+	case "rodar":
+		return rodar(ctx, saida)
+	case "":
+		// Clique duplo: sem conta ainda, a janela que se abriu serve para entrar.
+		if semConta() && cliqueDuplo() {
+			if err := entrar(ctx, nil, entrada, saida); err != nil {
+				return err
+			}
+		}
+		if cliqueDuplo() {
+			return abrir(ctx, saida)
+		}
+		fmt.Fprint(saida, uso)
+		return nil
+	case "ajuda", "-h", "--help":
 		fmt.Fprint(saida, uso)
 		return nil
 	}
