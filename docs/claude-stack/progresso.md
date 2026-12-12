@@ -80,6 +80,7 @@ Plano concluído: os 47 passos estão feitos. **Falta o que depende de pessoas**
 - [x] 49. (extra) Entrar com o Google no programa do Windows, com escolha da conta; falta uma pessoa testar
 
 - [x] 50. (extra) Acesso só por SSH, sem o Tailscale (ADR 0011); falta testar com o servidor de vocês
+- [x] 51. (extra) Instalador do servidor Linux num comando só, para o acesso por SSH; testado num Ubuntu 24.04 limpo (contêiner), falta o computador da empresa
 
 ## Versões conferidas na instalação (2026-12-11)
 - Mudaram de versão principal desde o plano, usamos a atual: react-router 8, firebase (web) 13, vite-plugin-pwa 2.
@@ -144,6 +145,7 @@ Plano concluído: os 47 passos estão feitos. **Falta o que depende de pessoas**
 - Nos testes o `tailscale` é simulado.
 - Login com o Firebase real, inclusive na PWA instalada no celular (o login por redirecionamento pode ser barrado por alguns navegadores).
 
+- `scripts/instalar-servidor.sh` no computador da empresa (decidido em 2026-12-12: o servidor será Linux): a instalação, a porta do roteador e o uso de fora. No contêiner não há systemd nem disco USB de verdade.
 - Acesso por SSH com o servidor de vocês: autorizar um computador, login do Google em `localhost`, reiniciar o servidor e ver o programa voltar.
 
 ## Kanban: cartões a mover

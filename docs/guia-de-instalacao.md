@@ -10,6 +10,8 @@ Para quem cuida do servidor. Você vai precisar de um teclado e um monitor só n
 - Um nobreak simples. Queda de energia é o que mais estraga disco.
 - Um gerenciador de senhas, para guardar a senha do backup **fora** do servidor.
 
+**Vão usar só por SSH, sem o Tailscale?** Faça o passo 1 e vá direto para [Acesso só por SSH](#acesso-só-por-ssh). Lá, um instalador faz quase tudo.
+
 ## 1. Linux
 
 1. Instale o [Ubuntu Server](https://ubuntu.com/download/server) 26.04 LTS ou 24.04 LTS. Marque **Install OpenSSH server**. **Não** instale o Docker oferecido pelo instalador (snap).
@@ -69,7 +71,7 @@ sudo chown 1000:1000 /mnt/dados/conceito
 **Como as pessoas vão chegar à nuvem?** Há dois jeitos, e dá para mudar depois:
 
 - **Tailscale** (passo 4): serve a computadores, celulares e links para quem é de fora.
-- **Só SSH**: serve a computadores Windows com o nosso programa. Não há celular nem links para quem é de fora. Pule o passo 4 e siga [Acesso só por SSH](#acesso-só-por-ssh) onde os passos seguintes falarem do Tailscale.
+- **Só SSH**: serve a computadores Windows com o nosso programa. Não há celular nem links para quem é de fora. Siga [Acesso só por SSH](#acesso-só-por-ssh) em vez dos passos 4 a 6.
 
 ## 4. Tailscale: a conta
 
@@ -160,31 +162,46 @@ Para cada pessoa, o próximo passo é o [guia de uso](guia-de-uso.md).
 
 Para usar sem o Tailscale. O programa do Windows abre sozinho um túnel SSH até o servidor, com uma chave que só chega à nuvem: ela não dá terminal nem acesso a outra coisa do servidor.
 
-**O que muda nos passos anteriores**
+### Instalar
 
-| Onde | O que fazer |
-|---|---|
-| Passo 4 | Pule |
-| Passo 5, **Authorized domains** | Adicione `localhost` |
-| Passo 6, `.env` | Tire o `#` de `COMPOSE_FILE` e de `COMPOSE_PROFILES`, e deixe `COMPOSE_PROFILES=backup`. Não preencha `TS_AUTHKEY` nem `LINKS_URL` |
-| Passo 6, final | Não há painel do Tailscale para ajustar |
+Antes, com o Linux do passo 1 já no ar:
 
-**O servidor precisa ser alcançado por SSH de onde vocês trabalham**
+- **Firebase:** faça o passo 5, com `localhost` no lugar do endereço do Tailscale em **Authorized domains**. Deixe à mão o bloco `firebaseConfig`, que aparece em **Project settings**, **Your apps**.
+- **Backup:** prepare o disco USB como no passo 3. Pode ficar para depois.
 
-- **Servidor alugado:** normalmente já é. Use o IP público dele.
-- **Mini PC, usado só no escritório:** use o IP dele na rede, fixo no roteador.
-- **Mini PC, usado também de fora:** encaminhe uma porta do roteador para a porta 22 dele. Se a internet não tiver IP público (comum em fibra e 4G, o chamado CGNAT), isso não funciona: peça um IP público ao provedor ou use o Tailscale.
-
-**Feche o login por senha do SSH.** Um SSH aberto na internet recebe tentativas o dia inteiro. Antes, confira que **você** entra com chave: abra outro terminal e entre sem digitar senha. Só então:
+No servidor:
 
 ```bash
-echo 'PasswordAuthentication no' | sudo tee /etc/ssh/sshd_config.d/05-sem-senha.conf
-sudo sshd -t && sudo systemctl reload ssh
+sudo apt update && sudo apt install -y git
+git clone https://github.com/taymorconceito-tech/conceito-cloud.git ~/conceito-cloud
+cd ~/conceito-cloud
+bash scripts/instalar-servidor.sh
 ```
 
-Não feche o terminal aberto até confirmar, em outro, que ainda consegue entrar.
+Ele instala o Docker, gera as senhas, pergunta o que precisa (pasta dos arquivos, Firebase, backup, e-mails de quem entra) e põe a nuvem no ar. O servidor também deixa de dormir sozinho. Para terminar algo que ficou para depois, rode de novo: o que já foi feito é mantido.
 
-**Autorizar um computador**
+**Anote a senha do backup no gerenciador de senhas**, fora do servidor. Sem ela, o backup não abre:
+
+```bash
+grep BACKUP_SENHA .env
+```
+
+Teste primeiro dentro da empresa, com o IP do servidor na rede. O instalador o mostra no fim. Deixe esse IP fixo no roteador (a opção costuma se chamar "reserva de DHCP").
+
+### Usar de qualquer lugar
+
+1. **Veja se a sua internet aceita.** Na página do roteador, procure o IP da internet (**WAN**) e compare com o que aparece em [ifconfig.me](https://ifconfig.me), aberto na empresa.
+   - **Iguais:** siga.
+   - **Diferentes:** o provedor divide um IP entre vários clientes (CGNAT), e ninguém de fora chega ao servidor. Peça um **IP público** ao provedor, ou use o Tailscale.
+2. **Feche o login por senha do SSH.** O instalador já fez isso para quem vem da internet; dentro da rede a senha continua valendo. Confira com `bash scripts/fechar-senha-ssh.sh`, que tem de dizer que o SSH não aceita senha vinda da internet. **Se não disser, não siga.**
+3. **Libere uma porta no roteador.** Em "encaminhamento de portas" (port forwarding), mande a porta externa **2222** (TCP) para a porta **22** do IP do servidor. Não libere nenhuma outra.
+4. **Se o IP da internet muda**, o que é comum, crie um nome que o acompanhe (DDNS). Muitos roteadores têm a opção pronta.
+5. **No programa do Windows**, use esse nome, ou o IP da internet, com a porta: `nome-da-empresa.exemplo.net:2222`.
+6. **Teste de fora**, com o notebook na internet do celular.
+
+Para administrar o servidor de fora, ponha antes a sua chave nele, de dentro da rede: só com chave se entra pela internet.
+
+### Autorizar um computador
 
 1. No Windows, abra o programa, escolha **Por SSH**, escreva o endereço do servidor e clique em **Entrar com o Google**.
 2. Na primeira vez, o programa mostra um comando. Copie e rode no servidor, dentro de `~/conceito-cloud`. Se quem tem acesso ao servidor for outra pessoa, mande o comando a ela: ele não contém segredo.
@@ -195,7 +212,7 @@ sudo bash scripts/acesso-ssh.sh listar
 sudo bash scripts/acesso-ssh.sh revogar LAPTOP-DA-ANA    # perdeu o computador: cai na hora
 ```
 
-**Conferir**
+### Conferir o acesso
 
 - [ ] Com o programa aberto, **Abrir na web** mostra a nuvem em `http://localhost:18080`, e o login com o Google funciona.
 - [ ] De outro computador, `http://<IP do servidor>:8080` **não** abre.
@@ -206,6 +223,7 @@ sudo bash scripts/acesso-ssh.sh revogar LAPTOP-DA-ANA    # perdeu o computador: 
 | "chegou a outro servidor, e não a este" | O endereço no programa é de outra máquina. Se estiver certo, não autorize: alguém pode estar no meio do caminho |
 | O programa pede a autorização de novo depois de autorizado | O SSH do servidor pode ter `AllowUsers`: inclua `conceito-nuvem`. Veja também `sudo journalctl -u ssh -n 30` |
 | "o servidor não é o mesmo da primeira vez" | Se vocês reinstalaram o servidor ou trocaram de máquina, feche o programa, apague o arquivo `AppData\Local\ConceitoCloud\ssh\servidores` e conecte de novo. Se não, não siga |
+| De fora conecta, mas dentro da empresa não | O roteador não deixa usar o endereço de fora estando dentro. Procure nele a opção **NAT loopback** (ou "hairpin") |
 | "a nuvem não respondeu nele" | No servidor, `docker compose ps` e `curl -I http://127.0.0.1:8080` |
 
 ## 8. Acesso de emergência

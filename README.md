@@ -40,4 +40,5 @@ A interface abre em `http://localhost:5173`. Para entrar sem o Google, ligue o a
 | `npm run test:deploy` | nginx, link público, compose, backup e acesso por SSH |
 | `npm run test:sync` | Programa de sincronização, contra o servidor de verdade |
 | `npm run lint`, `npm run format` | Estilo do código |
+| `bash scripts/instalar-servidor.sh` | Instala a nuvem num Ubuntu ou Debian, com acesso só por SSH |
 | `bash scripts/gerar-sync.sh` | Gera o `ConceitoCloud-Instalador.exe` em `sync/dist` |

@@ -172,6 +172,24 @@ test('o SSH de quem administra continua igual', () => {
   assert.match(regras, /^maxsessions 10$/m);
 });
 
+test('fechar a senha vale só para a internet, e não tranca quem entrou por ela sem chave', () => {
+  const aceitaSenha = (addr) =>
+    /^passwordauthentication yes$/m.test(
+      docker('exec', nome, 'sshd', '-T', '-C', `user=admin,host=x,addr=${addr}`),
+    );
+  const fechar = (...env) => docker('exec', ...env, nome, 'bash', '/scripts/fechar-senha-ssh.sh');
+  assert.ok(aceitaSenha('203.0.113.9'));
+  assert.match(fechar('-e', 'SSH_CONNECTION=203.0.113.9 5 192.168.0.2 22'), /ATENÇÃO/);
+  assert.ok(aceitaSenha('203.0.113.9'));
+
+  assert.match(fechar(), /só aceita senha de dentro da rede/);
+  for (const addr of ['203.0.113.9', '172.32.0.1', '2001:db8::9'])
+    assert.ok(!aceitaSenha(addr), addr);
+  for (const addr of ['192.168.1.7', '10.1.1.1', '172.20.0.3', '::1'])
+    assert.ok(aceitaSenha(addr), addr);
+  assert.match(fechar(), /já não aceita senha/);
+});
+
 test('revogar derruba na hora quem estava ligado', async () => {
   const p = spawn('ssh', [...opcoes(), '-N', 'conceito-nuvem@127.0.0.1'], { stdio: 'ignore' });
   const saiu = new Promise((ok) => p.once('exit', () => ok('caiu')));

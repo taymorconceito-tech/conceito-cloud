@@ -28,7 +28,7 @@ Mais fácil:
 
 Mais difícil:
 - Só serve a computadores Windows com o programa aberto. Sem celular e sem links para quem é de fora.
-- O SSH do servidor precisa ser alcançável de onde as pessoas estão. O guia de instalação pede para desligar o login por senha.
+- O SSH do servidor precisa ser alcançável de onde as pessoas estão. O instalador (`scripts/instalar-servidor.sh`) desliga o login por senha para quem vem da internet. Dentro da rede a senha continua valendo, para ninguém ficar trancado do lado de fora do próprio servidor.
 - O cookie de `localhost` vale para todas as portas do computador: outro programa local que sirva páginas em `localhost` o receberia. Aceito, porque um programa assim já roda com as permissões da pessoa.
 - Para a api, todos os acessos pelo túnel vêm do mesmo endereço. O bloqueio por tentativas no acesso de emergência passa a valer para todos juntos.
 
