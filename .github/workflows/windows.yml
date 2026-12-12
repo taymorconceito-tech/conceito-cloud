@@ -1,0 +1,38 @@
+# O programa de sincronização num Windows de verdade.
+name: Windows
+on:
+  push:
+    branches: [main]
+    paths: ['sync/**', 'scripts/testar-instalador.ps1', '.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sync:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: sync
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: sync/go.mod
+          cache-dependency-path: sync/go.sum
+      - run: go vet ./...
+      - run: go test -short ./...
+      - name: Gerar o instalador
+        if: ${{ !cancelled() }}
+        run: |
+          go run ./cmd/gerar-recursos cmd/conceito-sync/recursos_windows_amd64.syso
+          go build -trimpath -ldflags "-s -w -H windowsgui -X conceito-cloud/sync/internal/nuvem.Versao=teste" -o dist/Instalador.exe ./cmd/conceito-sync
+      - name: Usar o instalador pela janela
+        if: ${{ !cancelled() }}
+        run: ../scripts/testar-instalador.ps1 dist/Instalador.exe fotos
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: fotos
+          path: sync/fotos
