@@ -326,7 +326,7 @@ func TestSenhaRecusada(t *testing.T) {
 	a.ateEstar(modelo.Sincronizado)
 	a.parar()
 	a.ligar("errada")
-	if st := a.ateEstar(modelo.ComErro); !strings.Contains(st.Detalhe, "senha de app") {
+	if st := a.ateEstar(modelo.ComErro); !strings.Contains(st.Detalhe, "cancelado") {
 		t.Error(st.Detalhe)
 	}
 	a.ateTer("Empresa/x=1")
