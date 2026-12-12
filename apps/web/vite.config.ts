@@ -40,6 +40,8 @@ export default defineConfig({
   server: {
     host: true,
     port: 5173,
+    // Endereço que o Codespace dá a esta porta; fica atrás do login do GitHub.
+    allowedHosts: ['.app.github.dev'],
     proxy: { '/api': api, '/dav': api, '^/s/': api, '/health': api },
   },
   test: { environment: 'jsdom', setupFiles: './src/teste.ts' },
