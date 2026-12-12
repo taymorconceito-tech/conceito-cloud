@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { createHash, randomBytes } from 'node:crypto';
 import argon2 from 'argon2';
 import request from 'supertest';
 import { UsuariosService } from '../src/acesso/usuarios.service.js';
@@ -184,6 +185,69 @@ describe('senhas de app', () => {
     const status = rs.map((r) => r.status);
     expect(status.filter((s) => s === 401)).toHaveLength(5);
     expect(status.filter((s) => s === 429)).toHaveLength(5);
+  });
+});
+
+describe('ligar um computador pelo navegador', () => {
+  const novo = () => {
+    const verificador = randomBytes(32).toString('base64url');
+    return { verificador, desafio: createHash('sha256').update(verificador).digest('base64url') };
+  };
+  const trocar = (codigo: string, verificador: string) =>
+    post('computador/trocar', { codigo, verificador });
+
+  it('o código vira uma senha de app, uma vez só e só para quem começou', async () => {
+    const { cliente } = await t.entrar('lia@exemplo.com');
+    const pedir = async (desafio: string) => {
+      const r = await cliente.post('/api/v1/auth/computador').send({ nome: 'PC da Lia', desafio });
+      expect(r.status).toBe(200);
+      return r.body.codigo as string;
+    };
+    const { verificador, desafio } = novo();
+    const codigo = await pedir(desafio);
+    // Autorizar ainda não cria nada: quem desiste não deixa senha para trás.
+    expect((await cliente.get('/api/v1/auth/senhas-app')).body).toEqual([]);
+
+    const ok = await trocar(codigo, verificador);
+    expect(ok.status).toBe(201);
+    expect(ok.body).toMatchObject({ usuario: 'lia@exemplo.com', nome: 'PC da Lia' });
+    const eu = await request(t.http)
+      .get('/api/v1/auth/session')
+      .auth(ok.body.usuario, ok.body.senha);
+    expect(eu.body.email).toBe('lia@exemplo.com');
+    expect((await trocar(codigo, verificador)).status).toBe(400);
+
+    const outro = await pedir(desafio);
+    expect((await trocar(outro, novo().verificador)).status).toBe(400);
+    expect((await trocar(outro, verificador)).status).toBe(400);
+  });
+
+  it('o código vence, e não vale para quem foi desativado', async () => {
+    const { cliente } = await t.entrar('mia@exemplo.com');
+    const { verificador, desafio } = novo();
+    const pedir = async () =>
+      (await cliente.post('/api/v1/auth/computador').send({ nome: 'PC', desafio })).body.codigo;
+    const velho = await pedir();
+    const relogio = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 3 * 60_000);
+    const vencido = await trocar(velho, verificador);
+    relogio.mockRestore();
+    expect(vencido.status).toBe(400);
+
+    const codigo = await pedir();
+    await usuarios.desativar('mia@exemplo.com');
+    expect((await trocar(codigo, verificador)).status).toBe(400);
+  });
+
+  it('exige uma sessão do navegador e o cabeçalho anti-CSRF', async () => {
+    const { cliente } = await t.entrar('nei@exemplo.com');
+    const { senha } = (await cliente.post('/api/v1/auth/senhas-app').send({ nome: 'PC' })).body;
+    const corpo = { nome: 'outro', desafio: novo().desafio };
+    expect((await post('computador', corpo)).status).toBe(401);
+    expect((await post('computador', corpo).auth('nei@exemplo.com', senha)).status).toBe(403);
+    const semCsrf = await request(t.http)
+      .post('/api/v1/auth/computador/trocar')
+      .send({ codigo: 'x', verificador: 'x'.repeat(43) });
+    expect(semCsrf.status).toBe(403);
   });
 });
 

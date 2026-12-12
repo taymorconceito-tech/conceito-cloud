@@ -38,6 +38,11 @@ export interface SenhaAppCriada extends SenhaAppResumo {
   senha: string;
 }
 
+/** Vale uma vez, por dois minutos, e só para o programa que começou o pedido. */
+export interface CodigoDoComputador {
+  codigo: string;
+}
+
 export interface EspacoResumo {
   id: string;
   tipo: 'empresa' | 'pessoal';

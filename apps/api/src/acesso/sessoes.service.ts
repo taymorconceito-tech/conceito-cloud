@@ -6,7 +6,8 @@ import { Sessao, Usuario } from '../banco/entidades.js';
 import type { Ambiente } from '../config/ambiente.js';
 import { AMBIENTE } from '../config/configuracao.module.js';
 
-export const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
+export const sha256 = (v: string, formato: 'hex' | 'base64url' = 'hex') =>
+  createHash('sha256').update(v).digest(formato);
 
 /** `__Host-` obriga o navegador a exigir Secure, Path=/ e nenhum Domain. */
 export const COOKIE_SESSAO = '__Host-sessao';

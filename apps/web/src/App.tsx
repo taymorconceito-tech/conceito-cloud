@@ -6,6 +6,7 @@ import { Casca, Inicio } from './Casca';
 import { ErroDaApi } from './comum/api';
 import { Avisos } from './comum/Avisos';
 import { Arquivos } from './paginas/Arquivos';
+import { ConectarComputador } from './paginas/ConectarComputador';
 import { Configuracoes } from './paginas/Configuracoes';
 import { Entrar } from './paginas/Entrar';
 import { Lixeira } from './paginas/Lixeira';
@@ -39,6 +40,7 @@ function Conteudo() {
   if (estado.fase !== 'dentro') return <Entrar />;
   return (
     <Routes>
+      <Route path="/conectar-computador" element={<ConectarComputador />} />
       <Route element={<Casca />}>
         <Route index element={<Inicio />} />
         <Route path="/e/:espacoId/:pastaId?" element={<Arquivos />} />

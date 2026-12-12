@@ -1,5 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
-import type { SenhaAppCriada, SenhaAppResumo, SessaoResumo, UsuarioLogado } from '@conceito/shared';
+import type {
+  CodigoDoComputador,
+  SenhaAppCriada,
+  SenhaAppResumo,
+  SessaoResumo,
+  UsuarioLogado,
+} from '@conceito/shared';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import type { SenhaApp, Usuario } from '../banco/entidades.js';
@@ -7,6 +13,7 @@ import { ErroApp } from '../comum/erros.js';
 import { validar } from '../comum/zod.pipe.js';
 import { exigirCsrf } from './acesso.guard.js';
 import { Acesso, Public, SomenteSessao, UsuarioAtual, type Autenticado } from './decoradores.js';
+import { ComputadoresService } from './computadores.service.js';
 import { EmergenciaService } from './emergencia.service.js';
 import { SenhasAppService } from './senhas-app.service.js';
 import { COOKIE_SESSAO, SessoesService } from './sessoes.service.js';
@@ -19,6 +26,13 @@ const corpoEmergencia = z.object({
   senha: z.string().min(1).max(1000),
 });
 const corpoSenhaApp = z.object({ nome: z.string().trim().min(1).max(100) });
+const corpoComputador = corpoSenhaApp.extend({
+  desafio: z.string().regex(/^[\w-]{43}$/),
+});
+const corpoTroca = z.object({
+  codigo: z.string().min(1).max(100),
+  verificador: z.string().min(43).max(128),
+});
 const uuid = z.uuid();
 
 /** Um login do Google mais velho que isto não vira sessão: limita o uso de um token vazado. */
@@ -32,6 +46,7 @@ export class AcessoController {
     private readonly sessoes: SessoesService,
     private readonly emergencia: EmergenciaService,
     private readonly senhasApp: SenhasAppService,
+    private readonly computadores: ComputadoresService,
   ) {}
 
   @Public()
@@ -129,6 +144,31 @@ export class AcessoController {
   @HttpCode(204)
   async revogarSenha(@UsuarioAtual() u: Usuario, @Param('id', validar(uuid)) id: string) {
     if (!(await this.senhasApp.revogar(u.id, id))) throw naoEncontrado();
+  }
+
+  /** A pessoa, no navegador, deixa o programa do computador usar a conta dela. */
+  @SomenteSessao()
+  @Post('computador')
+  @HttpCode(200)
+  autorizarComputador(
+    @UsuarioAtual() u: Usuario,
+    @Body(validar(corpoComputador)) corpo: z.infer<typeof corpoComputador>,
+  ): CodigoDoComputador {
+    return { codigo: this.computadores.autorizar(u, corpo.desafio, corpo.nome) };
+  }
+
+  /** O programa troca o código pela senha de app dele. */
+  @Public()
+  @Post('computador/trocar')
+  async trocarCodigo(
+    @Body(validar(corpoTroca)) corpo: z.infer<typeof corpoTroca>,
+    @Req() req: Request,
+  ): Promise<SenhaAppCriada> {
+    exigirCsrf(req);
+    const r = await this.computadores.resgatar(corpo.codigo, corpo.verificador);
+    if (!r) throw new ErroApp(400, 'codigo_invalido', 'Este pedido não vale mais. Tente de novo');
+    const { registro, senha } = await this.senhasApp.criar(r.usuario.id, r.nome);
+    return { ...resumirSenha(registro), usuario: r.usuario.email, senha };
   }
 
   private async abrirSessao(u: Usuario, req: Request, res: Response): Promise<UsuarioLogado> {
