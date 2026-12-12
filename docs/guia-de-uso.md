@@ -7,6 +7,8 @@ Para quem usa a nuvem no dia a dia. Nos exemplos, troque:
 
 **Antes de tudo:** o aparelho precisa do aplicativo do Tailscale, ligado e na conta de vocês. Sem ele, o endereço não abre.
 
+**Se a sua nuvem é acessada por SSH,** não há Tailscale: instale o [programa do Windows](guia-de-sincronizacao.md) e use **Abrir na web** no painel dele. O endereço é `http://localhost:18080` e só abre com o programa aberto. O celular e os links para quem é de fora não funcionam nesse modo.
+
 | Quero… | Use |
 |---|---|
 | Ver, enviar e baixar arquivos de vez em quando | [O navegador](#no-navegador) |

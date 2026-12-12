@@ -1,6 +1,6 @@
 import type { Item, LinkCriado } from '@conceito/shared';
 import { useState, type FormEvent } from 'react';
-import { api } from '../comum/api';
+import { api, peloTunel } from '../comum/api';
 import { useAvisar, useTentar } from '../comum/Avisos';
 import { Dialogo } from '../comum/Dialogo';
 import { dataHora } from '../comum/formato';
@@ -11,6 +11,7 @@ export function CriarLink({ item, aoFechar }: { item: Item; aoFechar: () => void
   const avisar = useAvisar();
   const [link, setLink] = useState<LinkCriado | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [soAqui, setSoAqui] = useState(false);
 
   const criar = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -21,6 +22,7 @@ export function CriarLink({ item, aoFechar }: { item: Item; aoFechar: () => void
       const corpo = { horas: Number(f.get('horas')), ...(senha && { senha }) };
       const novo = await api<LinkCriado>(`/itens/${item.id}/links`, { metodo: 'POST', corpo });
       // Sem LINKS_URL no servidor, vem só o caminho.
+      setSoAqui(novo.url.startsWith('/') && peloTunel());
       setLink({ ...novo, url: new URL(novo.url, location.origin).href });
     });
     setOcupado(false);
@@ -30,6 +32,12 @@ export function CriarLink({ item, aoFechar }: { item: Item; aoFechar: () => void
     <Dialogo titulo={`Link para ${item.nome}`} aoFechar={aoFechar}>
       {link ? (
         <>
+          {soAqui && (
+            <p role="alert" className="text-perigo mb-3 text-sm">
+              Este link só abre neste computador. Para mandar a alguém de fora, o servidor precisa
+              do Tailscale.
+            </p>
+          )}
           <p className="text-sm">
             Copie agora: o endereço não aparece de novo. Ele abre em até 1 minuto e vale até{' '}
             {dataHora(link.expiraEm)}.

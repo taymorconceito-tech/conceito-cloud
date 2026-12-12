@@ -91,7 +91,7 @@ func montar(s modelo.Status, agora time.Time) visao {
 		v.figura, v.titulo = figuraPausado, "Pausado"
 		pausar, retomar = false, true
 	case modelo.SemConexao:
-		v.figura, v.titulo, sincronizar = figuraSemConexao, "Sem conexão. O Tailscale está ligado?", true
+		v.figura, v.titulo, sincronizar = figuraSemConexao, "Sem conexão com a nuvem", true
 		textoSincronizar = "Tentar agora"
 	case modelo.AguardandoConfirmacao:
 		// Nada anda até a decisão: pausar ou sincronizar só confundiria.

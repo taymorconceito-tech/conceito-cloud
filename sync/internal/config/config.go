@@ -24,6 +24,16 @@ type Config struct {
 	Usuario  string `json:"usuario"`
 	// Pasta é o caminho absoluto da pasta sincronizada.
 	Pasta string `json:"pasta"`
+	// SSH é o servidor do túnel, quando a nuvem é acessada por ele. Servidor é então a nossa ponta.
+	SSH string `json:"ssh,omitempty"`
+}
+
+// Nuvem identifica a nuvem. Pelo túnel o Servidor é sempre o mesmo, e duas nuvens pareceriam uma só.
+func (c Config) Nuvem() string {
+	if c.SSH != "" {
+		return "ssh://" + c.SSH
+	}
+	return c.Servidor
 }
 
 // Diretorio é onde ficam a configuração e o estado local (no Windows, %LocalAppData%\ConceitoCloud). Não

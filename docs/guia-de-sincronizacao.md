@@ -6,14 +6,16 @@ Se você só quer ver os arquivos da nuvem sem ocupar o disco, use [a unidade co
 
 ## Instalar
 
-Precisa de Windows 10 ou 11 de 64 bits e do Tailscale ligado.
+Precisa de Windows 10 ou 11 de 64 bits e, conforme a sua nuvem, do Tailscale ligado ou do endereço SSH do servidor. Quem cuida da nuvem sabe qual.
 
 1. Dê dois cliques no `ConceitoCloud-Instalador.exe`. O Windows pode avisar que "protegeu o computador", porque o programa não tem assinatura paga: confira que o arquivo é o que você recebeu de quem cuida da nuvem, clique em **Mais informações** e em **Executar assim mesmo**.
 2. Clique em **Instalar**. Vale só para a sua conta do Windows e não pede senha de administrador.
 3. Na janela seguinte, preencha:
-   - **Endereço da nuvem:** por exemplo, `nuvem.exemplo.ts.net`
+   - **Por SSH:** o endereço do servidor, por exemplo, `203.0.113.10`
+   - ou **Por um endereço https:** por exemplo, `nuvem.exemplo.ts.net`
    - **Pasta neste computador:** pode deixar a sugestão, `C:\Users\<você>\Conceito Cloud`
 4. Clique em **Entrar com o Google**. O navegador abre a nuvem: entre, confira se a conta é a certa e clique em **Conectar**. Para entrar com outra, clique em **Entrar com outra conta Google**.
+   Por SSH, na primeira vez o programa mostra antes um comando. Mande-o a quem cuida do servidor e, depois que a pessoa rodar, clique em **Entrar com o Google** de novo.
 5. Volte à janela do programa. Ela passa a mostrar o andamento, e aparece um ícone ao lado do relógio. Se não o vir, clique na setinha **^**.
 
 Se o Google estiver fora do ar, o administrador pode usar **Acesso de emergência** na tela de login do navegador.
@@ -87,7 +89,10 @@ Ao trocar de pasta, mova a antiga inteira para o lugar novo antes de fazer a tro
 | O que aparece | O que fazer |
 |---|---|
 | O programa está aberto e não fechou | No ícone, escolha **Sair** e abra o instalador de novo |
-| Sem conexão | Veja se o Tailscale está ligado e na conta certa |
+| Sem conexão com a nuvem | Leia a linha de baixo, que diz o motivo. Se vocês usam o Tailscale, veja se ele está ligado e na conta certa |
+| O servidor ainda não autorizou este computador | A autorização foi cancelada. Use **Trocar conta ou pasta**: o programa mostra o comando para autorizar de novo |
+| O servidor não é o mesmo da primeira vez | Avise quem cuida da nuvem antes de continuar |
+| Outro programa está usando a porta 18080 | Feche o outro programa, ou reinicie o computador |
 | O acesso deste computador foi cancelado | A senha de app dele foi revogada, ou a conta foi desativada. Use **Trocar conta ou pasta** e entre de novo |
 | A pasta sincronizada não está no lugar | Ela foi movida, renomeada ou está num disco desconectado. Ponha-a de volta; nada é excluído enquanto isso |
 | Falta a pasta de um dos espaços | Alguém apagou ou renomeou `Empresa` ou `Pessoal`. Desfaça; se não der, crie a pasta vazia com o mesmo nome e escolha **Trazer de volta** |

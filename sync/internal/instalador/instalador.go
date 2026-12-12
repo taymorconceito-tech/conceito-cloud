@@ -10,6 +10,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"conceito-cloud/sync/internal/tunel"
 )
 
 const (
@@ -98,9 +100,16 @@ func colocarPrograma(origem, dir string) (destino string, err error) {
 // limpar apaga de dir só o que é deste programa, pelo nome. O resto fica, e a pasta também, se
 // sobrar algo nela: a pessoa pode ter guardado arquivos ali.
 func limpar(dir string) error {
+	ssh := tunel.Pasta(dir)
+	err := limparNomes(ssh, tunel.Arquivos)
+	_ = os.Remove(ssh) // só sai vazia
+	return errors.Join(err, limparNomes(dir, []string{"config.json", "config-*.tmp", "programa-*.tmp", "estado.db", "estado.db-wal",
+		"estado.db-shm", "estado.db.antigo-*", "sincronizacao.log", "sincronizacao.log.1", "instancia.trava", nomeDoIcone, nomeDoPrograma + fimDoAntigo}))
+}
+
+func limparNomes(dir string, modelos []string) error {
 	var erros []error
-	for _, modelo := range []string{"config.json", "config-*.tmp", "programa-*.tmp", "estado.db", "estado.db-wal",
-		"estado.db-shm", "estado.db.antigo-*", "sincronizacao.log", "sincronizacao.log.1", "instancia.trava", nomeDoIcone, nomeDoPrograma + fimDoAntigo} {
+	for _, modelo := range modelos {
 		// Glob não serve: um colchete no caminho da pasta viraria parte do modelo.
 		itens, err := os.ReadDir(dir)
 		if errors.Is(err, fs.ErrNotExist) {

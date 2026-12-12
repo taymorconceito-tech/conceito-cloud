@@ -65,7 +65,7 @@ services:
         VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
     environment:
       FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-sem-firebase.invalid}
-    # Só para manutenção no próprio mini PC; os aparelhos entram pelo Tailscale.
+    # Só para o próprio servidor: manutenção e o túnel SSH (ADR 0011). Os outros entram pelo Tailscale.
     ports: ['127.0.0.1:8080:80']
     depends_on: { api: { condition: service_healthy } }
     healthcheck:

@@ -79,6 +79,8 @@ Plano concluído: os 47 passos estão feitos. **Falta o que depende de pessoas**
 - [x] 48. (extra) Instalador para Windows; instala, abre e remove no Windows do GitHub
 - [x] 49. (extra) Entrar com o Google no programa do Windows, com escolha da conta; falta uma pessoa testar
 
+- [x] 50. (extra) Acesso só por SSH, sem o Tailscale (ADR 0011); falta testar com o servidor de vocês
+
 ## Versões conferidas na instalação (2026-12-11)
 - Mudaram de versão principal desde o plano, usamos a atual: react-router 8, firebase (web) 13, vite-plugin-pwa 2.
 - TypeScript fica em 6.0.x: ts-jest, typescript-eslint e @nestjs/swagger ainda não aceitam o 7.
@@ -141,6 +143,8 @@ Plano concluído: os 47 passos estão feitos. **Falta o que depende de pessoas**
 - O guia de instalação num mini PC de verdade, inclusive desconectar e reconectar o disco USB.
 - Nos testes o `tailscale` é simulado.
 - Login com o Firebase real, inclusive na PWA instalada no celular (o login por redirecionamento pode ser barrado por alguns navegadores).
+
+- Acesso por SSH com o servidor de vocês: autorizar um computador, login do Google em `localhost`, reiniciar o servidor e ver o programa voltar.
 
 ## Kanban: cartões a mover
 - Nada pendente em 2026-12-11: o quadro novo já nasceu com os passos 1–30 em `done` e o 31 em `doing`; depois o 31 e o 32 foram para `done`, e depois o 33 para `done` e o 34 para `doing`. Depois 34 e 35 para `done` e o 36 para `doing`. Em 2026-12-12: 36, 37, 38 a 46 em `done`, 47 em `done`.

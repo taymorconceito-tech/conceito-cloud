@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -173,6 +174,101 @@ func TestConectarPeloNavegador(t *testing.T) {
 		t.Fatal(err)
 	}
 	conferir(0, padrao)
+}
+
+// O caminho inteiro sem o Tailscale: a janela pede a autorização, o servidor autoriza, a pessoa entra
+// e a pasta sincroniza pelo túnel. Se o servidor some, o programa espera e volta sozinho.
+func TestConectarPorSSH(t *testing.T) {
+	s := servidorteste.Iniciar(t)
+	u, _ := url.Parse(s.URL)
+	ssh := servidorteste.IniciarSSH(t, u.Port())
+	dir, pasta := t.TempDir(), filepath.Join(t.TempDir(), "Nuvem")
+	t.Setenv("CONCEITO_SYNC_DIR", dir)
+	tl, err := novaTela("teste")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tl.j.Encerrar()
+	original := abrirNavegador
+	defer func() { abrirNavegador = original }()
+	abrirNavegador = func(endereco string) error {
+		go func() { // a pessoa, no navegador
+			u, _ := url.Parse(endereco)
+			q := u.Query()
+			corpo, _ := json.Marshal(map[string]string{"nome": q.Get("nome"), "desafio": q.Get("desafio")})
+			r, _ := http.NewRequest("POST", u.Scheme+"://"+u.Host+"/api/v1/auth/computador", bytes.NewReader(corpo))
+			r.Header.Set("Content-Type", "application/json")
+			r.Header.Set("X-Conceito-CSRF", "1")
+			r.Header.Set("Cookie", s.Contas[0].Cookie)
+			res, err := http.DefaultClient.Do(r)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			var c struct{ Codigo string }
+			_ = json.NewDecoder(res.Body).Decode(&c)
+			res.Body.Close()
+			v := url.Values{"codigo": {c.Codigo}, "estado": {q.Get("estado")}}
+			if res, err = http.Get("http://127.0.0.1:" + q.Get("porta") + "/volta?" + v.Encode()); err == nil {
+				res.Body.Close()
+			}
+		}()
+		return nil
+	}
+	p := janela.Pedido{SSH: "ubuntu@" + ssh.Destino, Pasta: pasta}
+	if err := tl.conectar(t.Context(), dir, pasta, p); !errors.Is(err, errFaltaAutorizar) {
+		t.Fatalf("antes de autorizar: %v", err)
+	}
+	comando := tl.ver().Comando
+	ssh.Rodar(comando)
+	if err := tl.conectar(t.Context(), dir, pasta, p); err != nil {
+		t.Fatal(err)
+	}
+	if tl.ver().Comando != "" {
+		t.Fatal("o comando continuou na tela")
+	}
+
+	m, c, fechar, err := preparar()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.SSH != ssh.Destino || c.Usuario != s.Contas[0].Usuario {
+		t.Fatalf("configuração: %+v", c)
+	}
+	ctx, parar := context.WithCancel(t.Context())
+	fim := make(chan struct{})
+	go func() { defer close(fim); _ = m.Rodar(ctx) }()
+	defer func() { parar(); <-fim; fechar() }()
+	esperar := func(quer modelo.Estado) modelo.Status {
+		t.Helper()
+		for limite := time.Now().Add(40 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+			if s := m.Status(); s.Estado == quer {
+				return s
+			} else if time.Now().After(limite) {
+				t.Fatalf("queria %s, está %+v", quer, s)
+			}
+		}
+	}
+	esperar(modelo.Sincronizado)
+	if err := os.WriteFile(filepath.Join(pasta, "Empresa", "pelo-tunel.txt"), []byte("oi"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for limite := time.Now().Add(40 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		if b, _ := os.ReadFile(filepath.Join(s.Dados, "arquivos", "empresa", "pelo-tunel.txt")); string(b) == "oi" {
+			break
+		}
+		if time.Now().After(limite) {
+			t.Fatalf("o arquivo não subiu: %+v", m.Status())
+		}
+	}
+
+	// A ligação cai: volta sozinha, e nada é dado por excluído.
+	ssh.Rodar("pkill -u conceito-nuvem")
+	m.SincronizarAgora()
+	esperar(modelo.Sincronizado)
+	if _, err := os.Stat(filepath.Join(pasta, "Empresa", "pelo-tunel.txt")); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestPastaEscolhidaDeOutraContaSoAvisa(t *testing.T) {

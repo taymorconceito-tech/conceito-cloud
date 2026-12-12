@@ -3,7 +3,7 @@ name: Windows
 on:
   push:
     branches: [main]
-    paths: ['sync/**', 'scripts/testar-instalador.ps1', '.github/workflows/windows.yml']
+    paths: ['sync/**', 'scripts/testar-*.ps1', '.github/workflows/windows.yml']
   workflow_dispatch:
 concurrency:
   group: windows
@@ -26,6 +26,10 @@ jobs:
           cache-dependency-path: sync/go.sum
       - run: go vet ./...
       - run: go test -short ./...
+      - name: Túnel com o ssh do Windows
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: ../scripts/testar-tunel.ps1
       - name: Gerar o instalador
         if: ${{ !cancelled() }}
         run: |

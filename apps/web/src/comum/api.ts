@@ -19,6 +19,9 @@ export const definirAoPerderSessao = (fn: () => void) => {
   aoPerderSessao = fn;
 };
 
+/** Pelo túnel SSH do programa do Windows, a nuvem aparece como se estivesse neste computador. */
+export const peloTunel = () => location.hostname === 'localhost';
+
 export async function api<T = void>(
   caminho: string,
   opcoes: { metodo?: string; corpo?: unknown } = {},
@@ -35,7 +38,13 @@ export async function api<T = void>(
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
   } catch {
-    throw new ErroDaApi(0, 'sem_conexao', 'Sem conexão com a nuvem. O Tailscale está ligado?');
+    throw new ErroDaApi(
+      0,
+      'sem_conexao',
+      peloTunel()
+        ? 'Sem conexão com a nuvem. O programa da Conceito Cloud está aberto neste computador?'
+        : 'Sem conexão com a nuvem. O Tailscale está ligado?',
+    );
   }
   if (r.ok) return (r.status === 204 ? undefined : await r.json()) as T;
   const erro = (await r.json().catch(() => null)) as ErroApi | null;

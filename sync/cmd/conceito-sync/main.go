@@ -16,6 +16,7 @@ import (
 	"conceito-cloud/sync/internal/config"
 	"conceito-cloud/sync/internal/instalador"
 	"conceito-cloud/sync/internal/nuvem"
+	"conceito-cloud/sync/internal/tunel"
 )
 
 const uso = `Uso: conceito-sync <comando>
@@ -176,15 +177,15 @@ func guardarConta(dir string, c *config.Config, senha string) error {
 	if c.Pasta, err = config.PrepararPasta(c.Pasta); err != nil {
 		return err
 	}
-	if err := cofre.Guardar(c.Servidor, c.Usuario, senha); err != nil {
+	if err := cofre.Guardar(c.Nuvem(), c.Usuario, senha); err != nil {
 		return fmt.Errorf("não consegui guardar a senha: %w", err)
 	}
 	if err := c.Gravar(dir); err != nil {
 		return err
 	}
-	if anterior.Servidor != "" && (anterior.Servidor != c.Servidor || anterior.Usuario != c.Usuario) {
+	if anterior.Servidor != "" && (anterior.Nuvem() != c.Nuvem() || anterior.Usuario != c.Usuario) {
 		// A senha da conta anterior não serve mais para nada aqui. Se não der para apagar, paciência.
-		_ = cofre.Apagar(anterior.Servidor, anterior.Usuario)
+		_ = cofre.Apagar(anterior.Nuvem(), anterior.Usuario)
 	}
 	return nil
 }
@@ -198,10 +199,20 @@ func status(ctx context.Context, saida io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(saida, "Nuvem: %s\nConta: %s\nPasta: %s\n", c.Servidor, c.Usuario, c.Pasta)
-	senha, err := cofre.Ler(c.Servidor, c.Usuario)
+	fmt.Fprintf(saida, "Nuvem: %s\nConta: %s\nPasta: %s\n", c.Nuvem(), c.Usuario, c.Pasta)
+	senha, err := cofre.Ler(c.Nuvem(), c.Usuario)
 	if err != nil {
 		return err
+	}
+	if c.SSH != "" {
+		t, err := ligarTunel(ctx, dir, c.SSH)
+		if errors.Is(err, tunel.ErrPortaOcupada) {
+			return errors.New("o programa está aberto: veja o andamento no painel dele")
+		}
+		if err != nil {
+			return err
+		}
+		defer t.Fechar()
 	}
 	if _, err := nuvem.Novo(c.Servidor, c.Usuario, senha).Quem(ctx); err != nil {
 		return explicar(err)
@@ -219,7 +230,7 @@ func sair(saida io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if err := errors.Join(cofre.Apagar(c.Servidor, c.Usuario), config.Apagar(dir)); err != nil {
+	if err := errors.Join(cofre.Apagar(c.Nuvem(), c.Usuario), config.Apagar(dir)); err != nil {
 		return err
 	}
 	fmt.Fprintf(saida, "Conta removida deste computador. Os arquivos continuam em %s\n", c.Pasta)
@@ -241,7 +252,7 @@ func explicar(err error) error {
 	case nuvem.TemStatus(err, 404):
 		return errors.New("a nuvem neste endereço não tem este recurso. Confira o endereço, ou peça a quem cuida dela para atualizar")
 	case errors.Is(err, nuvem.ErrSemConexao):
-		return fmt.Errorf("não consegui falar com a nuvem. O Tailscale está ligado? Detalhe: %w", err)
+		return fmt.Errorf("não consegui falar com a nuvem. Confira o endereço e, se vocês usam o Tailscale, se ele está ligado. Detalhe: %w", err)
 	}
 	return err
 }

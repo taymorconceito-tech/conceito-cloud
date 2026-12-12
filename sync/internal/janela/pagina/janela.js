@@ -49,6 +49,16 @@ async function agir(acao, dados = {}, botao) {
   }
 }
 
+// Só o campo do caminho escolhido aparece, e só ele é obrigatório.
+function trocarCaminho() {
+  const f = $('form');
+  const ssh = f.elements.por.value === 'ssh';
+  $('#por-ssh').hidden = !ssh;
+  $('#por-endereco').hidden = ssh;
+  f.elements.ssh.required = ssh;
+  f.elements.servidor.required = !ssh;
+}
+
 function desenhar() {
   const e = estado;
   for (const s of document.querySelectorAll('section')) {
@@ -56,9 +66,11 @@ function desenhar() {
     if (abrir && s.hidden && e.tela === 'entrar') {
       // Só ao chegar nesta tela: depois vale o que a pessoa digitou.
       const f = $('form', s);
-      for (const campo of ['servidor', 'pasta']) f.elements[campo].value = e[campo];
+      for (const campo of ['servidor', 'ssh', 'pasta']) f.elements[campo].value = e[campo];
+      f.elements.por.value = e.servidor ? 'endereco' : 'ssh';
       s.hidden = false;
-      (f.elements.servidor.value ? $('.principal', f) : f.elements.servidor).focus();
+      trocarCaminho();
+      (e.servidor || e.ssh ? $('.principal', f) : f.elements.ssh).focus();
     }
     s.hidden = !abrir;
   }
@@ -74,10 +86,14 @@ function desenhar() {
     );
     $('#instalar button').textContent = e.instalada ? 'Atualizar' : 'Instalar';
   }
+  if (e.tela === 'entrar') {
+    escrever('comando', e.comando);
+    $('#autorizar').hidden = !e.comando;
+  }
   if (e.tela !== 'painel') return;
 
   for (const campo of ['titulo', 'detalhe', 'usuario', 'pasta']) escrever(campo, e[campo]);
-  escrever('servidor', e.servidor.replace(/^https:\/\//, ''));
+  escrever('servidor', e.ssh ? `${e.ssh}, por SSH` : e.servidor.replace(/^https:\/\//, ''));
   $('#figura').dataset.atual = e.figura;
   $('#pausar').textContent = e.pausado ? 'Retomar' : 'Pausar';
   $('#pausar').disabled = e.exclusoes > 0;
@@ -141,10 +157,24 @@ $('#desistir').addEventListener('click', () =>
   }).catch(() => {}),
 );
 $('#cancelar').addEventListener('click', () => window.close());
+for (const r of $('form').elements.por) r.addEventListener('change', trocarCaminho);
+$('#copiar').addEventListener('click', async (ev) => {
+  const b = ev.currentTarget;
+  const codigo = $('#autorizar code');
+  getSelection().selectAllChildren(codigo); // se a cópia falhar, já está selecionado
+  try {
+    await navigator.clipboard.writeText(codigo.textContent);
+    b.textContent = 'Copiado';
+    setTimeout(() => (b.textContent = 'Copiar o comando'), 2000);
+  } catch {
+    b.textContent = 'Selecionado: copie com Ctrl+C';
+  }
+});
 $('form').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const f = ev.currentTarget;
-  const dados = Object.fromEntries(new FormData(f));
+  const { por, ...dados } = Object.fromEntries(new FormData(f));
+  dados[por === 'ssh' ? 'servidor' : 'ssh'] = '';
   if (ocupado) return;
   const esperar = (sim) => {
     $('#esperando').hidden = !sim;

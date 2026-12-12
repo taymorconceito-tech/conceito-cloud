@@ -18,13 +18,15 @@ import (
 	"conceito-cloud/sync/internal/modelo"
 	"conceito-cloud/sync/internal/motor"
 	"conceito-cloud/sync/internal/nuvem"
+	"conceito-cloud/sync/internal/tunel"
 	"conceito-cloud/sync/internal/varredura"
 )
 
 var (
-	errNaoFechou = errors.New("o programa está aberto e não fechou. Clique no ícone ao lado do relógio, escolha Sair e tente de novo")
-	errAcao      = errors.New("este botão não vale mais nesta tela")
-	errMudou     = errors.New("a lista de exclusões mudou nesse meio-tempo, então nada foi feito. Confira de novo")
+	errNaoFechou      = errors.New("o programa está aberto e não fechou. Clique no ícone ao lado do relógio, escolha Sair e tente de novo")
+	errAcao           = errors.New("este botão não vale mais nesta tela")
+	errFaltaAutorizar = errors.New("falta autorizar este computador no servidor. Rode lá o comando abaixo e clique em Entrar com o Google de novo")
+	errMudou          = errors.New("a lista de exclusões mudou nesse meio-tempo, então nada foi feito. Confira de novo")
 )
 
 // tela é a janela do programa e o que ela mostra agora. A mesma janela passa de uma etapa a outra.
@@ -33,6 +35,8 @@ type tela struct {
 	// estado e agir são trocados a cada etapa.
 	estado func() janela.Estado
 	agir   func(context.Context, janela.Pedido) error
+	// comando é o que a etapa de entrar pede para rodar no servidor.
+	comando string
 	// desistir interrompe a espera pelo navegador, se houver uma.
 	desistir context.CancelFunc
 	// fazendo deixa passar um pedido por vez.
@@ -56,10 +60,10 @@ func (t *tela) mudar(estado func() janela.Estado, agir func(context.Context, jan
 
 func (t *tela) ver() janela.Estado {
 	t.trava.Lock()
-	f := t.estado
+	f, comando := t.estado, t.comando
 	t.trava.Unlock()
 	e := f()
-	e.Versao = nuvem.Versao
+	e.Versao, e.Comando = nuvem.Versao, comando
 	return e
 }
 
@@ -192,7 +196,7 @@ func remover() error {
 		return err
 	}
 	if c, err := config.Ler(dir); err == nil {
-		if err := cofre.Apagar(c.Servidor, c.Usuario); err != nil {
+		if err := cofre.Apagar(c.Nuvem(), c.Usuario); err != nil {
 			return err
 		}
 	}
@@ -232,7 +236,7 @@ func abrirNaJanela(ctx context.Context) error {
 	return mostrarTela("programa", func(t *tela) error {
 		c, err := config.Ler(dir)
 		if err == nil {
-			_, err = cofre.Ler(c.Servidor, c.Usuario)
+			_, err = cofre.Ler(c.Nuvem(), c.Usuario)
 		}
 		if errors.Is(err, config.ErrNaoConfigurado) || errors.Is(err, cofre.ErrSemSenha) {
 			return conectarEAbrir(ctx, t)
@@ -256,7 +260,10 @@ func conectarEAbrir(ctx context.Context, t *tela) error {
 			return err
 		}
 	}
-	e := janela.Estado{Tela: janela.Entrar, Servidor: strings.TrimPrefix(anterior.Servidor, "https://"), Pasta: anterior.Pasta}
+	e := janela.Estado{Tela: janela.Entrar, SSH: anterior.SSH, Pasta: anterior.Pasta}
+	if anterior.SSH == "" {
+		e.Servidor = strings.TrimPrefix(anterior.Servidor, "https://")
+	}
 	t.mudar(func() janela.Estado { return e }, nil)
 	if err := t.j.Mostrar(); err != nil {
 		return err
@@ -278,13 +285,37 @@ func conectarEAbrir(ctx context.Context, t *tela) error {
 func (t *tela) conectar(ctx context.Context, dir, sugerida string, p janela.Pedido) error {
 	var c config.Config
 	var err error
-	if c.Servidor, err = config.NormalizarServidor(p.Servidor); err != nil {
-		return err
-	}
 	espera, cancelar := t.esperar(ctx)
 	defer cancelar()
+	t.pedirComando("")
+	if p.SSH != "" {
+		d, err := tunel.LerDestino(p.SSH)
+		if err != nil {
+			return err
+		}
+		c.SSH, c.Servidor = d.String(), tunel.Endereco
+		tl, err := ligarTunel(espera, dir, c.SSH)
+		if errors.Is(err, tunel.ErrNaoAutorizado) {
+			comando, err := tunel.Comando(tunel.Pasta(dir), d, nomeDoComputador())
+			if err != nil {
+				return err
+			}
+			t.pedirComando(comando)
+			return errFaltaAutorizar
+		}
+		if err != nil {
+			return explicar(err)
+		}
+		// Quem sincroniza abre o dele.
+		defer tl.Fechar()
+	} else if c.Servidor, err = config.NormalizarServidor(p.Servidor); err != nil {
+		return err
+	}
 	var senha string
 	if c.Usuario, senha, err = nuvem.EntrarPeloNavegador(espera, c.Servidor, nomeDoComputador(), abrirNavegador); err != nil {
+		if c.SSH != "" && errors.Is(err, nuvem.ErrSemConexao) {
+			return errors.New("o servidor aceitou este computador, mas a nuvem não respondeu nele. Veja se ela está ligada")
+		}
 		return explicar(err)
 	}
 	if _, err := conferirConta(ctx, &c, senha); err != nil {
@@ -294,6 +325,12 @@ func (t *tela) conectar(ctx context.Context, dir, sugerida string, p janela.Pedi
 		return err
 	}
 	return guardarConta(dir, &c, senha)
+}
+
+func (t *tela) pedirComando(comando string) {
+	t.trava.Lock()
+	defer t.trava.Unlock()
+	t.comando = comando
 }
 
 // abrirNavegador é trocado nos testes.
@@ -394,7 +431,7 @@ func (p *painel) lerInicio() {
 func (p *painel) ver() janela.Estado {
 	s := p.motor.Status()
 	r := bandeja.Resumir(s, time.Now())
-	e := janela.Estado{Tela: janela.Painel, Servidor: p.conta.Servidor, Usuario: p.conta.Usuario, Pasta: p.conta.Pasta,
+	e := janela.Estado{Tela: janela.Painel, Servidor: p.conta.Servidor, SSH: p.conta.SSH, Usuario: p.conta.Usuario, Pasta: p.conta.Pasta,
 		Figura: r.Figura, Titulo: r.Titulo, Detalhe: r.Detalhe, Pausado: s.Estado == modelo.Pausado}
 	if s.Estado == modelo.AguardandoConfirmacao {
 		e.Exclusoes, e.Pedido = s.Exclusoes, pedidoDe(s)

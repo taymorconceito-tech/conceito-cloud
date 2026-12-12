@@ -223,6 +223,8 @@ it('cria um link com prazo e senha e mostra o endereço completo', async () => {
   await userEvent.type(janela.getByLabelText('Senha (opcional)'), 'segredo');
   await userEvent.click(janela.getByRole('button', { name: 'Criar link' }));
   expect(await janela.findByText(`${location.origin}/s/abc`)).toBeTruthy();
+  // Em localhost, e sem endereço público no servidor, o link não serve a quem é de fora.
+  expect(janela.getByRole('alert').textContent).toContain('só abre neste computador');
   expect(pedidos.at(-1)!.corpo).toEqual({ horas: 72, senha: 'segredo' });
 });
 
@@ -237,6 +239,7 @@ it('sem senha, não manda senha vazia', async () => {
   const janela = within(screen.getByRole('dialog'));
   await userEvent.click(janela.getByRole('button', { name: 'Criar link' }));
   expect(await janela.findByText('https://n.ts.net:8443/s/abc')).toBeTruthy();
+  expect(janela.queryByRole('alert')).toBeNull();
   expect(pedidos.at(-1)!.corpo).toEqual({ horas: 24 });
 });
 

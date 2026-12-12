@@ -66,6 +66,11 @@ sudo mkdir -p /mnt/dados/conceito
 sudo chown 1000:1000 /mnt/dados/conceito
 ```
 
+**Como as pessoas vão chegar à nuvem?** Há dois jeitos, e dá para mudar depois:
+
+- **Tailscale** (passo 4): serve a computadores, celulares e links para quem é de fora.
+- **Só SSH**: serve a computadores Windows com o nosso programa. Não há celular nem links para quem é de fora. Pule o passo 4 e siga [Acesso só por SSH](#acesso-só-por-ssh) onde os passos seguintes falarem do Tailscale.
+
 ## 4. Tailscale: a conta
 
 1. Crie a conta em [tailscale.com](https://tailscale.com), entrando com o Google.
@@ -150,6 +155,58 @@ bash scripts/criar-usuario.sh --desativar socio@exemplo.com
 - [ ] A senha do backup está no gerenciador de senhas.
 
 Para cada pessoa, o próximo passo é o [guia de uso](guia-de-uso.md).
+
+## Acesso só por SSH
+
+Para usar sem o Tailscale. O programa do Windows abre sozinho um túnel SSH até o servidor, com uma chave que só chega à nuvem: ela não dá terminal nem acesso a outra coisa do servidor.
+
+**O que muda nos passos anteriores**
+
+| Onde | O que fazer |
+|---|---|
+| Passo 4 | Pule |
+| Passo 5, **Authorized domains** | Adicione `localhost` |
+| Passo 6, `.env` | Tire o `#` de `COMPOSE_FILE` e de `COMPOSE_PROFILES`, e deixe `COMPOSE_PROFILES=backup`. Não preencha `TS_AUTHKEY` nem `LINKS_URL` |
+| Passo 6, final | Não há painel do Tailscale para ajustar |
+
+**O servidor precisa ser alcançado por SSH de onde vocês trabalham**
+
+- **Servidor alugado:** normalmente já é. Use o IP público dele.
+- **Mini PC, usado só no escritório:** use o IP dele na rede, fixo no roteador.
+- **Mini PC, usado também de fora:** encaminhe uma porta do roteador para a porta 22 dele. Se a internet não tiver IP público (comum em fibra e 4G, o chamado CGNAT), isso não funciona: peça um IP público ao provedor ou use o Tailscale.
+
+**Feche o login por senha do SSH.** Um SSH aberto na internet recebe tentativas o dia inteiro. Antes, confira que **você** entra com chave: abra outro terminal e entre sem digitar senha. Só então:
+
+```bash
+echo 'PasswordAuthentication no' | sudo tee /etc/ssh/sshd_config.d/05-sem-senha.conf
+sudo sshd -t && sudo systemctl reload ssh
+```
+
+Não feche o terminal aberto até confirmar, em outro, que ainda consegue entrar.
+
+**Autorizar um computador**
+
+1. No Windows, abra o programa, escolha **Por SSH**, escreva o endereço do servidor e clique em **Entrar com o Google**.
+2. Na primeira vez, o programa mostra um comando. Copie e rode no servidor, dentro de `~/conceito-cloud`. Se quem tem acesso ao servidor for outra pessoa, mande o comando a ela: ele não contém segredo.
+3. Volte ao programa e clique em **Entrar com o Google** de novo.
+
+```bash
+sudo bash scripts/acesso-ssh.sh listar
+sudo bash scripts/acesso-ssh.sh revogar LAPTOP-DA-ANA    # perdeu o computador: cai na hora
+```
+
+**Conferir**
+
+- [ ] Com o programa aberto, **Abrir na web** mostra a nuvem em `http://localhost:18080`, e o login com o Google funciona.
+- [ ] De outro computador, `http://<IP do servidor>:8080` **não** abre.
+- [ ] Reinicie o servidor: em menos de um minuto depois de ele voltar, o programa se reconecta sozinho.
+
+| O que acontece | O que fazer |
+|---|---|
+| "chegou a outro servidor, e não a este" | O endereço no programa é de outra máquina. Se estiver certo, não autorize: alguém pode estar no meio do caminho |
+| O programa pede a autorização de novo depois de autorizado | O SSH do servidor pode ter `AllowUsers`: inclua `conceito-nuvem`. Veja também `sudo journalctl -u ssh -n 30` |
+| "o servidor não é o mesmo da primeira vez" | Se vocês reinstalaram o servidor ou trocaram de máquina, feche o programa, apague o arquivo `AppData\Local\ConceitoCloud\ssh\servidores` e conecte de novo. Se não, não siga |
+| "a nuvem não respondeu nele" | No servidor, `docker compose ps` e `curl -I http://127.0.0.1:8080` |
 
 ## 8. Acesso de emergência
 

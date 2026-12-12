@@ -54,6 +54,8 @@ type Cliente struct {
 	http           *http.Client
 	// pedaco é o tamanho de cada PATCH do envio.
 	pedaco int64
+	// barreira, se houver, diz por que ainda não dá para falar com a nuvem.
+	barreira func() error
 	// espera é a pausa antes da nova tentativa n (a partir de 1).
 	espera func(n int) time.Duration
 }
@@ -79,6 +81,14 @@ func Novo(servidor, usuario, senha string) *Cliente {
 	}
 }
 
+// Bloqueio é uma falta de conexão com motivo conhecido.
+type Bloqueio struct{ Motivo error }
+
+func (b *Bloqueio) Error() string { return b.Motivo.Error() }
+
+// SoQuando faz toda chamada falhar, sem sair deste computador, enquanto barreira devolver um erro.
+func (c *Cliente) SoQuando(barreira func() error) { c.barreira = barreira }
+
 func (c *Cliente) requisicao(ctx context.Context, metodo, caminho string, corpo io.Reader) (*http.Request, error) {
 	r, err := http.NewRequestWithContext(ctx, metodo, c.servidor+caminho, corpo)
 	if err != nil {
@@ -94,6 +104,11 @@ func (c *Cliente) requisicao(ctx context.Context, metodo, caminho string, corpo 
 
 // fazer devolve a resposta só se o status for um dos esperados. Quem chama fecha o corpo.
 func (c *Cliente) fazer(r *http.Request, esperados ...int) (*http.Response, error) {
+	if c.barreira != nil {
+		if err := c.barreira(); err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrSemConexao, &Bloqueio{err})
+		}
+	}
 	res, err := c.http.Do(r)
 	if err != nil {
 		return nil, semConexao(r.Context(), err)

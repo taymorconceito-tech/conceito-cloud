@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"conceito-cloud/sync/internal/decisao"
 	"conceito-cloud/sync/internal/espelho"
@@ -346,6 +348,9 @@ func (m *Motor) umCiclo(ctx context.Context) time.Duration {
 		}
 	case errors.Is(err, nuvem.ErrSemConexao):
 		s = modelo.Status{Estado: modelo.SemConexao, Ultima: m.Status().Ultima}
+		if b := (*nuvem.Bloqueio)(nil); errors.As(err, &b) {
+			s.Detalhe = maiuscula(b.Error())
+		}
 	default:
 		s = modelo.Status{Estado: modelo.ComErro, Detalhe: explicar(err), Ultima: m.Status().Ultima}
 		if nuvem.TemStatus(err, 401, 429) {
@@ -357,6 +362,11 @@ func (m *Motor) umCiclo(ctx context.Context) time.Duration {
 	}
 	m.publicar(func(x *modelo.Status) { *x = s; x.Avisos = m.avisos })
 	return espera
+}
+
+func maiuscula(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(r)) + s[n:]
 }
 
 func explicar(err error) string {

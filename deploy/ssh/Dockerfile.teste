@@ -1,0 +1,10 @@
+# Um servidor com SSH para os testes do túnel (deploy/ssh/ssh.test.mjs e sync/internal/tunel). Não vai
+# para a produção: lá o SSH é o do próprio servidor.
+FROM ubuntu:24.04
+RUN apt-get update && apt-get install -y --no-install-recommends openssh-server procps python3 socat \
+  && rm -rf /var/lib/apt/lists/* && mkdir -p /run/sshd \
+  && useradd -m admin
+# No lugar da nuvem (ou, com ALVO, levando até uma de verdade), e de outro serviço que o túnel não
+# pode alcançar.
+RUN mkdir -p /nuvem/health /segredo && echo NUVEM > /nuvem/health/index.html && echo SEGREDO > /segredo/index.html
+CMD ["sh", "-c", "if [ -n \"$ALVO\" ]; then socat TCP-LISTEN:8080,bind=127.0.0.1,fork,reuseaddr TCP:$ALVO & else (cd /nuvem && python3 -m http.server -b 127.0.0.1 8080 >/dev/null 2>&1 &) ; fi ; (cd /segredo && python3 -m http.server -b 127.0.0.1 5432 >/dev/null 2>&1 &) ; exec /usr/sbin/sshd -D -e -p 22"]

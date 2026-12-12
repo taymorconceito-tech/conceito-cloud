@@ -36,7 +36,7 @@ func TestMontarEstados(t *testing.T) {
 		{modelo.Status{Estado: modelo.Sincronizando, Pendentes: 12}, figuraSincronizando, "Enviando e baixando: faltam 12", []item{itemPausar}},
 		// Exclusoes fora de AguardandoConfirmacao não abre a pergunta.
 		{modelo.Status{Estado: modelo.Pausado, Exclusoes: 60}, figuraPausado, "Pausado", []item{itemRetomar}},
-		{modelo.Status{Estado: modelo.SemConexao}, figuraSemConexao, "Sem conexão. O Tailscale está ligado?", []item{itemSincronizar, itemPausar}},
+		{modelo.Status{Estado: modelo.SemConexao}, figuraSemConexao, "Sem conexão com a nuvem", []item{itemSincronizar, itemPausar}},
 		{modelo.Status{Estado: modelo.ComErro}, figuraAtencao, "Não consegui sincronizar", []item{itemSincronizar, itemPausar}},
 		{modelo.Status{Estado: modelo.AguardandoConfirmacao, Exclusoes: 1}, figuraAtencao, "1 exclusão espera sua confirmação", []item{itemTrazer, itemExcluir}},
 		{modelo.Status{Estado: modelo.AguardandoConfirmacao, Exclusoes: 60}, figuraAtencao, "60 exclusões esperam sua confirmação", []item{itemTrazer, itemExcluir}},

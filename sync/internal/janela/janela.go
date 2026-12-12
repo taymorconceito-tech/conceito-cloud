@@ -41,6 +41,10 @@ type Estado struct {
 	Servidor string `json:"servidor"`
 	Usuario  string `json:"usuario"`
 	Pasta    string `json:"pasta"`
+	// SSH é o servidor do túnel; vazio quando o acesso é direto, pelo Servidor.
+	SSH string `json:"ssh"`
+	// Comando é o que falta rodar no servidor para ele aceitar este computador.
+	Comando string `json:"comando"`
 
 	// Só no Painel.
 	Figura    string  `json:"figura"`
@@ -63,6 +67,7 @@ type Aviso struct {
 type Pedido struct {
 	Acao     string `json:"acao"`
 	Servidor string `json:"servidor"`
+	SSH      string `json:"ssh"`
 	Pasta    string `json:"pasta"`
 	Pedido   string `json:"pedido"`
 	Ligar    bool   `json:"ligar"`

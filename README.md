@@ -1,6 +1,6 @@
 # Conceito Cloud
 
-Nuvem própria de arquivos: navegador, celular, unidade de rede e pasta sincronizada no Windows. Roda num computador de vocês e só abre para quem está na rede privada do Tailscale. Para alguém de fora, há links temporários.
+Nuvem própria de arquivos: navegador, celular, unidade de rede e pasta sincronizada no Windows. Roda num computador de vocês e só abre para quem está na rede privada do Tailscale ou, sem ele, pelo [túnel SSH](docs/guia-de-instalacao.md#acesso-só-por-ssh) do programa do Windows. Com o Tailscale, há links temporários para quem é de fora.
 
 ## Guias
 
@@ -16,7 +16,7 @@ Nuvem própria de arquivos: navegador, celular, unidade de rede e pasta sincroni
 | `apps/web` | Interface (React), que também se instala no celular |
 | `packages/shared` | Tipos usados pelos dois |
 | `sync` | Programa de sincronização para Windows (Go) |
-| `deploy` | nginx, Tailscale, liga e desliga do link público, e backup |
+| `deploy` | nginx, Tailscale, liga e desliga do link público, backup e testes do acesso por SSH |
 | `scripts` | Tarefas de administração |
 
 O desenho está em [arquitetura](docs/claude-stack/arquitetura.md), e o porquê de cada escolha, nas [decisões](docs/claude-stack/adr). O que já foi feito e o que falta conferir está em [progresso](docs/claude-stack/progresso.md).
@@ -37,7 +37,7 @@ A interface abre em `http://localhost:5173`. Para entrar sem o Google, ligue o a
 |---|---|
 | `npm test` | Todos os testes (5 a 10 minutos, com Docker) |
 | `npm test -w @conceito/api` | Só os do servidor; `@conceito/web` para os da interface |
-| `npm run test:deploy` | nginx, link público, compose e backup |
+| `npm run test:deploy` | nginx, link público, compose, backup e acesso por SSH |
 | `npm run test:sync` | Programa de sincronização, contra o servidor de verdade |
 | `npm run lint`, `npm run format` | Estilo do código |
 | `bash scripts/gerar-sync.sh` | Gera o `ConceitoCloud-Instalador.exe` em `sync/dist` |

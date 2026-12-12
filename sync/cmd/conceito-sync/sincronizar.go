@@ -17,6 +17,7 @@ import (
 	"conceito-cloud/sync/internal/modelo"
 	"conceito-cloud/sync/internal/motor"
 	"conceito-cloud/sync/internal/nuvem"
+	"conceito-cloud/sync/internal/tunel"
 )
 
 // preparar abre tudo o que a sincronização usa. fechar solta, na ordem certa.
@@ -39,7 +40,7 @@ func preparar() (m *motor.Motor, c config.Config, fechar func(), err error) {
 	if c, err = config.Ler(dir); err != nil {
 		return nil, c, nil, err
 	}
-	senha, err := cofre.Ler(c.Servidor, c.Usuario)
+	senha, err := cofre.Ler(c.Nuvem(), c.Usuario)
 	if err != nil {
 		return nil, c, nil, err
 	}
@@ -64,9 +65,42 @@ func preparar() (m *motor.Motor, c config.Config, fechar func(), err error) {
 			r.anotar("estado: " + err.Error())
 		}
 	})
-	m, err = motor.Novo(motor.Opcoes{Raiz: c.Pasta, Servidor: c.Servidor, Usuario: c.Usuario,
-		Nuvem: nuvem.Novo(c.Servidor, c.Usuario, senha), Estado: e, Anotar: r.anotar})
-	return m, c, desfazer, err
+	cliente := nuvem.Novo(c.Servidor, c.Usuario, senha)
+	var t *tunel.Tunel
+	if c.SSH != "" {
+		d, err := tunel.LerDestino(c.SSH)
+		if err != nil {
+			return nil, c, nil, err
+		}
+		t = tunel.Novo(tunel.Pasta(dir), d)
+		cliente.SoQuando(t.Erro)
+	}
+	m, err = motor.Novo(motor.Opcoes{Raiz: c.Pasta, Servidor: c.Nuvem(), Usuario: c.Usuario,
+		Nuvem: cliente, Estado: e, Anotar: r.anotar})
+	if err != nil {
+		return nil, c, nil, err
+	}
+	if t != nil {
+		// Sem esperar: o que mudar na pasta enquanto não há servidor sobe quando ele aparecer.
+		t.Ligar(m.SincronizarAgora)
+		passos = append(passos, t.Fechar)
+	}
+	return m, c, desfazer, nil
+}
+
+// ligarTunel liga e espera. Quem chama fecha, se der certo.
+func ligarTunel(ctx context.Context, dir, ssh string) (*tunel.Tunel, error) {
+	d, err := tunel.LerDestino(ssh)
+	if err != nil {
+		return nil, err
+	}
+	t := tunel.Novo(tunel.Pasta(dir), d)
+	t.Ligar(nil)
+	if err := t.Esperar(ctx); err != nil {
+		t.Fechar()
+		return nil, err
+	}
+	return t, nil
 }
 
 // abrirEstado abre a base desta conta e pasta. Uma base com defeito, ou de outra conta ou pasta, é
@@ -77,7 +111,7 @@ func abrirEstado(dir string, c config.Config, anotar func(string)) (*estado.Esta
 	for tentativa := 0; ; tentativa++ {
 		e, err := estado.Abrir(arquivo)
 		if err == nil {
-			if err = e.Vincular(estado.Conta{Servidor: c.Servidor, Usuario: c.Usuario, Pasta: c.Pasta}); err == nil {
+			if err = e.Vincular(estado.Conta{Servidor: c.Nuvem(), Usuario: c.Usuario, Pasta: c.Pasta}); err == nil {
 				return e, nil
 			}
 			e.Fechar()
@@ -112,7 +146,7 @@ func rodar(ctx context.Context, saida io.Writer) error {
 	ctx, parar := context.WithCancel(ctx)
 	defer parar()
 	aoPedirSaida(parar)
-	fmt.Fprintf(saida, "Sincronizando %s com %s. Ctrl+C para parar.\n", c.Pasta, c.Servidor)
+	fmt.Fprintf(saida, "Sincronizando %s com %s. Ctrl+C para parar.\n", c.Pasta, c.Nuvem())
 	status, cancelar := m.Observar()
 	var grupo sync.WaitGroup
 	grupo.Go(func() {

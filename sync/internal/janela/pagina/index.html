@@ -25,9 +25,19 @@
       <section id="entrar" hidden>
         <h2>Conecte este computador</h2>
         <form>
-          <label>
+          <fieldset>
+            <legend>Como chegar à nuvem</legend>
+            <label class="opcao"><input type="radio" name="por" value="ssh" checked /> Por SSH</label>
+            <label class="opcao"><input type="radio" name="por" value="endereco" /> Por um endereço https</label>
+          </fieldset>
+          <label id="por-ssh">
+            Servidor SSH
+            <input name="ssh" placeholder="203.0.113.10" spellcheck="false" aria-describedby="dica-ssh" />
+            <small id="dica-ssh">O IP ou o nome do servidor. Se a porta não for a 22, ponha no fim, como em 203.0.113.10:2222.</small>
+          </label>
+          <label id="por-endereco" hidden>
             Endereço da nuvem
-            <input name="servidor" placeholder="conceito.sua-rede.ts.net" inputmode="url" required />
+            <input name="servidor" placeholder="nuvem.exemplo.com" inputmode="url" spellcheck="false" />
           </label>
           <label>
             Pasta neste computador
@@ -35,10 +45,15 @@
             <small id="dica-pasta">Fora do OneDrive, do Google Drive e do Dropbox.</small>
           </label>
           <p class="erro" role="alert" hidden></p>
-          <button class="principal" data-ocupado="Continue no navegador…">Entrar com o Google</button>
+          <div id="autorizar" class="aviso" hidden>
+            <p>No servidor, entre na pasta da nuvem e rode este comando. É só uma vez para cada computador.</p>
+            <code data-campo="comando"></code>
+            <button type="button" id="copiar">Copiar o comando</button>
+          </div>
+          <button class="principal" data-ocupado="Conectando…">Entrar com o Google</button>
           <p id="dica-google">O navegador abre para você escolher a conta.</p>
           <div id="esperando" role="status" hidden>
-            <p>Escolha a conta no navegador que abriu e clique em Conectar.</p>
+            <p>Quando o navegador abrir, escolha a conta e clique em Conectar.</p>
             <button type="button" id="desistir">Cancelar</button>
           </div>
         </form>
