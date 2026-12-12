@@ -8,7 +8,8 @@ umask 077
 [ -f .env ] || cp .env.example .env
 chmod 600 .env
 
-for nome in POSTGRES_PASSWORD; do
+avisar=
+for nome in POSTGRES_PASSWORD BACKUP_SENHA; do
   if grep -q "^${nome}=.\+" .env; then
     echo "  $nome: mantido"
     continue
@@ -20,6 +21,12 @@ for nome in POSTGRES_PASSWORD; do
     printf '%s=%s\n' "$nome" "$valor" >> .env
   fi
   echo "  $nome: gerado"
+  [ "$nome" != BACKUP_SENHA ] || avisar=1
 done
 mkdir -p dados
 echo "Pronto: .env"
+if [ -n "$avisar" ]; then
+  echo
+  echo 'IMPORTANTE: anote a senha do backup fora deste computador (no gerenciador de senhas).'
+  echo 'Sem ela, se este computador quebrar, o backup não abre. Para vê-la:  grep BACKUP_SENHA .env'
+fi

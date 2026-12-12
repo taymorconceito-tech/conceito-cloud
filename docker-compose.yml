@@ -64,8 +64,36 @@ services:
       retries: 5
     restart: unless-stopped
 
+  # Entrada pela rede privada: https://<nome>.<tailnet>.ts.net -> web:80 (deploy/tailscale/serve.json).
+  # Os perfis deixam este, o funil e o backup fora do desenvolvimento; no mini PC, COMPOSE_PROFILES liga.
+  tailscale:
+    image: tailscale/tailscale:stable
+    profiles: [tailscale]
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      # A chave só é usada na primeira vez; depois vale o estado guardado no volume.
+      TS_AUTH_ONCE: 'true'
+      TS_HOSTNAME: ${TS_NOME:-conceito}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SOCKET: /var/run/tailscale/tailscaled.sock
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_ACCEPT_DNS: 'false'
+      TS_ENABLE_HEALTH_CHECK: 'true'
+      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+    volumes:
+      - tailscale-estado:/var/lib/tailscale
+      - tailscale-socket:/var/run/tailscale
+      - ./deploy/tailscale:/config:ro
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:9002/healthz
+      interval: 30s
+      start_period: 60s
+      retries: 3
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
   # Liga o Tailscale Funnel (porta 8443) só enquanto houver link ativo.
-  # O perfil deixa o serviço fora do desenvolvimento, onde não há Tailscale.
   funil:
     image: tailscale/tailscale:stable
     profiles: [tailscale]
@@ -81,6 +109,53 @@ services:
     stop_grace_period: 40s
     restart: unless-stopped
 
+  # Cópia diária, cifrada, no disco USB (deploy/backup). Os dados entram só para leitura.
+  backup:
+    build: deploy/backup
+    profiles: [backup]
+    init: true
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
+      HORA: ${BACKUP_HORA:-03:00}
+      RESTIC_PASSWORD: ${BACKUP_SENHA:-}
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-conceito}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?rode bash scripts/gerar-segredos.sh}
+      PGDATABASE: ${POSTGRES_DB:-conceito}
+    volumes:
+      - ${DATA_DIR:-./dados}:/dados:ro
+      - ./.env:/config/.env:ro
+      - backup-estado:/estado
+      # Se a pasta não existir, falha em vez de criar uma no disco do próprio servidor.
+      - type: bind
+        source: ${BACKUP_DIR:-/mnt/backup}
+        target: /backup
+        bind: { create_host_path: false }
+    depends_on: { db: { condition: service_healthy } }
+    # "Não saudável" = backup atrasado ou com falha. A primeira cópia pode levar horas.
+    healthcheck:
+      test: backup estado
+      interval: 5m
+      start_period: 12h
+      retries: 1
+    cap_drop: [ALL]
+    # Ler arquivos de qualquer dono, devolvê-los ao dono certo e subir o banco do teste de restauração.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, KILL]
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+
+  # Só para scripts/restaurar-backup.sh: o mesmo backup, com permissão de escrever nos dados.
+  restaurar:
+    extends: { service: backup }
+    # Sem o !override, somaria o perfil do backup e subiria junto com ele.
+    profiles: !override [restaurar]
+    command: restaurar
+    volumes: ['${DATA_DIR:-./dados}:/dados:rw']
+    healthcheck: { disable: true }
+    restart: 'no'
+
 volumes:
   pgdata:
+  tailscale-estado:
   tailscale-socket:
+  backup-estado:
