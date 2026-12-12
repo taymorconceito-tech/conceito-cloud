@@ -25,7 +25,7 @@ const (
 	// usuarioNoServidor é criado por scripts/acesso-ssh.sh.
 	usuarioNoServidor = "conceito-nuvem"
 	// nuvemNoServidor é onde o docker-compose deixa a nuvem, só para o próprio servidor.
-	nuvemNoServidor = "127.0.0.1:8080"
+	nuvemNoServidor = "127.0.0.1:18080"
 	// porta é fixa: o navegador guarda a sessão e o aplicativo instalado por endereço.
 	porta = 18080
 )

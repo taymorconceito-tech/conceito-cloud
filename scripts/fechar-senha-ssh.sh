@@ -6,6 +6,8 @@ set -euo pipefail
 PATH=$PATH:/usr/sbin:/sbin
 REGRAS=/etc/ssh/sshd_config.d/05-conceito-sem-senha.conf
 REDE_LOCAL=127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1/128,fc00::/7,fe80::/10
+# Com o Tailscale no servidor, estes endereços são os aparelhos dele. Sem ele, são de qualquer um.
+[ ! -e /sys/class/net/tailscale0 ] || REDE_LOCAL+=,100.64.0.0/10
 SUDO=
 [ "$(id -u)" = 0 ] || SUDO=sudo
 

@@ -8,9 +8,9 @@
     "ghcr.io/devcontainers/features/go:1": { "version": "1.27" },
     "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
   },
-  "forwardPorts": [8080, 5173, 3000],
+  "forwardPorts": [18080, 5173, 3000],
   "portsAttributes": {
-    "8080": { "label": "web (nginx)" },
+    "18080": { "label": "web (nginx)" },
     "5173": { "label": "web (Vite dev)" },
     "3000": { "label": "api (NestJS)" }
   },

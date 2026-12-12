@@ -4,7 +4,7 @@ Status: aceita | Data: 2026-12-12 | Complementa: [0009](0009-acesso-remoto-e-bac
 
 ## Contexto
 
-O usuário e o sócio querem usar a nuvem na empresa sem o Tailscale, tendo só acesso SSH ao servidor. O nginx já atende em `127.0.0.1:8080` no servidor, fechado para fora.
+O usuário e o sócio querem usar a nuvem na empresa sem o Tailscale, tendo só acesso SSH ao servidor. O nginx já atende em `127.0.0.1:18080` no servidor, fechado para fora.
 
 ## Opções consideradas
 
@@ -16,7 +16,7 @@ O usuário e o sócio querem usar a nuvem na empresa sem o Tailscale, tendo só 
 
 - O programa roda o `ssh.exe` que vem com o Windows, sem dependência nova, e o mantém de pé. Se o programa morre, o Windows encerra o `ssh` junto (job object).
 - A nuvem aparece no computador em `http://localhost:18080`. A porta é fixa porque a sessão do navegador e o Firebase dependem do endereço. `localhost` é tratado como seguro pelos navegadores, então o cookie `__Host-` continua valendo no Chrome, no Edge e no Firefox.
-- Cada computador tem uma chave ed25519 própria, em `%LocalAppData%\ConceitoCloud\ssh`. No servidor, `scripts/acesso-ssh.sh` a autoriza para o usuário `conceito-nuvem`, que não tem senha nem terminal e só alcança `127.0.0.1:8080`. Isso é garantido duas vezes: na linha da chave (`restrict,permitopen`) e num bloco `Match User` do `sshd`. O SSH de quem administra não muda.
+- Cada computador tem uma chave ed25519 própria, em `%LocalAppData%\ConceitoCloud\ssh`. No servidor, `scripts/acesso-ssh.sh` a autoriza para o usuário `conceito-nuvem`, que não tem senha nem terminal e só alcança `127.0.0.1:18080`. Isso é garantido duas vezes: na linha da chave (`restrict,permitopen`) e num bloco `Match User` do `sshd`. O SSH de quem administra não muda.
 - **Primeira conexão:** o `ssh` aceita a identidade do servidor sem perguntar. Para alguém no meio não passar por ele, o comando de autorização leva a identidade vista pelo computador, e o script a recusa se não for a do servidor em que roda. Depois disso, uma identidade diferente é sempre recusada.
 - Enquanto o túnel não está de pé, o programa não manda nada à porta 18080: quem a atende poderia ser outro programa.
 - O login não muda: chegar à nuvem não é entrar nela.

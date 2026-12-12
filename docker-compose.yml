@@ -66,7 +66,8 @@ services:
     environment:
       FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-sem-firebase.invalid}
     # Só para o próprio servidor: manutenção e o túnel SSH (ADR 0011). Os outros entram pelo Tailscale.
-    ports: ['127.0.0.1:8080:80']
+    # Não a 8080, que outro programa do servidor costuma já estar usando.
+    ports: ['127.0.0.1:18080:80']
     depends_on: { api: { condition: service_healthy } }
     healthcheck:
       test: wget -qO /dev/null http://127.0.0.1/

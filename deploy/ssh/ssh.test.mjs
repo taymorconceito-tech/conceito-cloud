@@ -133,7 +133,7 @@ test('a chave autorizada chega à nuvem, e só a ela', async () => {
   // O sshd acabou de recarregar as regras, e fica um instante sem atender.
   let resposta = null;
   for (let i = 0; i < 20 && resposta === null; i++) {
-    resposta = await peloTunel('127.0.0.1:8080', '/health/');
+    resposta = await peloTunel('127.0.0.1:18080', '/health/');
     await esperar(100);
   }
   assert.equal(resposta, 'NUVEM\n');

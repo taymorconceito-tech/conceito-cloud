@@ -147,9 +147,12 @@ compose build --quiet
 if [[ ",$perfis," == *,backup,* ]]; then
   compose run --rm backup iniciar || falhar 'não consegui preparar o disco de backup'
 fi
+if [ -z "$(compose ps -q web)" ] && [ -n "$($SUDO ss -Hltn 'sport = :18080')" ]; then
+  falhar 'outro programa deste computador usa a porta 18080, que é a da nuvem. Veja qual: sudo ss -ltnp | grep 18080'
+fi
 compose up -d --remove-orphans
 for i in $(seq 120); do
-  ! curl -fsS http://127.0.0.1:8080/health > /dev/null 2>&1 || break
+  ! curl -fsS http://127.0.0.1:18080/health > /dev/null 2>&1 || break
   [ "$i" != 120 ] || falhar 'a nuvem não respondeu. Veja o motivo com: sudo docker compose logs --tail 50'
   sleep 2
 done

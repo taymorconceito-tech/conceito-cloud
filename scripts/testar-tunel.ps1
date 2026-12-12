@@ -21,7 +21,7 @@ icacls $chaves /inheritance:r /grant 'SYSTEM:F' /grant 'Administrators:F' | Out-
 Port 2222
 PasswordAuthentication no
 AuthorizedKeysFile __PROGRAMDATA__/ssh/chaves-do-teste
-PermitOpen 127.0.0.1:8080
+PermitOpen 127.0.0.1:18080
 "@ | Set-Content -Encoding ascii "$pasta\sshd_config"
 Restart-Service sshd
 

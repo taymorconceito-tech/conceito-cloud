@@ -9,7 +9,7 @@
 set -euo pipefail
 
 USUARIO=conceito-nuvem
-NUVEM=127.0.0.1:8080
+NUVEM=127.0.0.1:18080
 PASTA=/etc/conceito-nuvem
 CHAVES=$PASTA/authorized_keys
 REGRAS=/etc/ssh/sshd_config.d/10-conceito-nuvem.conf

@@ -215,7 +215,7 @@ sudo bash scripts/acesso-ssh.sh revogar LAPTOP-DA-ANA    # perdeu o computador: 
 ### Conferir o acesso
 
 - [ ] Com o programa aberto, **Abrir na web** mostra a nuvem em `http://localhost:18080`, e o login com o Google funciona.
-- [ ] De outro computador, `http://<IP do servidor>:8080` **não** abre.
+- [ ] De outro computador, `http://<IP do servidor>:18080` **não** abre.
 - [ ] Reinicie o servidor: em menos de um minuto depois de ele voltar, o programa se reconecta sozinho.
 
 | O que acontece | O que fazer |
@@ -224,7 +224,7 @@ sudo bash scripts/acesso-ssh.sh revogar LAPTOP-DA-ANA    # perdeu o computador: 
 | O programa pede a autorização de novo depois de autorizado | O SSH do servidor pode ter `AllowUsers`: inclua `conceito-nuvem`. Veja também `sudo journalctl -u ssh -n 30` |
 | "o servidor não é o mesmo da primeira vez" | Se vocês reinstalaram o servidor ou trocaram de máquina, feche o programa, apague o arquivo `AppData\Local\ConceitoCloud\ssh\servidores` e conecte de novo. Se não, não siga |
 | De fora conecta, mas dentro da empresa não | O roteador não deixa usar o endereço de fora estando dentro. Procure nele a opção **NAT loopback** (ou "hairpin") |
-| "a nuvem não respondeu nele" | No servidor, `docker compose ps` e `curl -I http://127.0.0.1:8080` |
+| "a nuvem não respondeu nele" | No servidor, `docker compose ps` e `curl -I http://127.0.0.1:18080` |
 
 ## 8. Acesso de emergência
 
@@ -304,4 +304,4 @@ O Linux se atualiza sozinho nas correções de segurança. Reinicie de vez em qu
 | O login do Google abre e falha | Falta o endereço em **Authorized domains** (passo 5), ou os valores `VITE_FIREBASE_*` mudaram e falta `docker compose up -d --build` |
 | O link temporário não abre de fora | `docker compose logs --tail 20 funil`. Se disser que não conseguiu ligar, falta o passo 4, item 4 |
 | A `api` não sobe e fala em disco desmontado | `sudo mount -a` e depois `docker compose up -d --force-recreate api` |
-| Nada abre, mas você está no próprio mini PC | `curl -I http://127.0.0.1:8080` mostra se a nuvem responde sem o Tailscale |
+| Nada abre, mas você está no próprio mini PC | `curl -I http://127.0.0.1:18080` mostra se a nuvem responde sem o Tailscale |
