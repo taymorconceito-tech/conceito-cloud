@@ -1,10 +1,12 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { abrir, Falha, simularApi } from '../apoio-teste';
+import { abrir, Falha, simularApi, usuario } from '../apoio-teste';
 
 const { irPara } = vi.hoisted(() => ({ irPara: vi.fn() }));
 vi.mock('../comum/navegar', () => ({ irPara }));
+const google = vi.hoisted(() => ({ entrarComGoogle: vi.fn(), tokenDoRetorno: vi.fn() }));
+vi.mock('../acesso/google', () => google);
 beforeEach(() => irPara.mockClear());
 
 const caminho = '/conectar-computador?porta=50123&estado=e1&desafio=d1&nome=PC%20da%20Ana';
@@ -19,11 +21,19 @@ it('mostra a conta e devolve o código ao programa', async () => {
   expect(irPara).toHaveBeenCalledWith('http://127.0.0.1:50123/volta?codigo=c%2F1&estado=e1');
 });
 
-it('deixa trocar de conta sem perder o pedido', async () => {
-  simularApi({ 'POST /auth/logout': undefined });
+it('trocar de conta abre a escolha do Google e volta ao mesmo pedido', async () => {
+  google.entrarComGoogle.mockResolvedValue('token');
+  const pedidos = simularApi({
+    'POST /auth/logout': undefined,
+    'POST /auth/session': { ...usuario, email: 'beto@exemplo.com' },
+  });
   abrir(caminho);
-  await userEvent.click(await screen.findByRole('button', { name: 'Usar outra conta' }));
-  expect(await screen.findByRole('button', { name: 'Entrar com o Google' })).toBeTruthy();
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Entrar com outra conta Google' }),
+  );
+  expect(await screen.findByText('beto@exemplo.com')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Conectar' })).toBeTruthy();
+  expect(pedidos.map((p) => p.rota)).toContain('POST /auth/logout');
   expect(irPara).not.toHaveBeenCalled();
 });
 

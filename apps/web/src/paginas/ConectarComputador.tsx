@@ -7,7 +7,7 @@ import { irPara } from '../comum/navegar';
 
 /** O programa do Windows abre esta página para a pessoa escolher a conta, e espera a resposta. */
 export function ConectarComputador() {
-  const { sair } = useAuth();
+  const { sair, entrarGoogle } = useAuth();
   const usuario = useUsuario();
   const [parametros] = useSearchParams();
   const [ocupado, setOcupado] = useState(false);
@@ -24,6 +24,13 @@ export function ConectarComputador() {
     irPara(
       `http://127.0.0.1:${porta}/volta?${new URLSearchParams({ ...resposta, estado: ler('estado') })}`,
     );
+  // Sai antes: a conta que já estava aberta no navegador pode não ser a que a pessoa quer.
+  const trocarConta = async () => {
+    setOcupado(true);
+    await sair();
+    await entrarGoogle();
+    setOcupado(false);
+  };
   const conectar = async () => {
     setOcupado(true);
     setErro('');
@@ -49,7 +56,7 @@ export function ConectarComputador() {
         <>
           <p>
             O programa da Conceito Cloud em <strong className="break-words">{computador}</strong>{' '}
-            vai usar os arquivos desta conta:
+            vai usar os arquivos da conta que já está aberta neste navegador:
             <strong className="mt-2 block break-words">{usuario.email}</strong>
           </p>
           <p className="text-suave text-sm">
@@ -68,8 +75,8 @@ export function ConectarComputador() {
             {ocupado ? 'Conectando…' : 'Conectar'}
           </button>
           <div className="flex flex-wrap gap-3">
-            <button className="botao" disabled={ocupado} onClick={() => void sair()}>
-              Usar outra conta
+            <button className="botao" disabled={ocupado} onClick={() => void trocarConta()}>
+              Entrar com outra conta Google
             </button>
             <button
               className="botao"

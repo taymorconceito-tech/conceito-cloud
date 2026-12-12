@@ -13,7 +13,7 @@ Precisa de Windows 10 ou 11 de 64 bits e do Tailscale ligado.
 3. Na janela seguinte, preencha:
    - **Endereço da nuvem:** por exemplo, `nuvem.exemplo.ts.net`
    - **Pasta neste computador:** pode deixar a sugestão, `C:\Users\<você>\Conceito Cloud`
-4. Clique em **Entrar com o Google**. O navegador abre a nuvem: entre, confira se a conta é a certa e clique em **Conectar**. Para entrar com outra, clique em **Usar outra conta**.
+4. Clique em **Entrar com o Google**. O navegador abre a nuvem: entre, confira se a conta é a certa e clique em **Conectar**. Para entrar com outra, clique em **Entrar com outra conta Google**.
 5. Volte à janela do programa. Ela passa a mostrar o andamento, e aparece um ícone ao lado do relógio. Se não o vir, clique na setinha **^**.
 
 Sem o Google, abra **Usar senha de app** na mesma janela e use o e-mail e uma [senha de app](guia-de-uso.md#criar-uma-senha-de-app) criada na nuvem.
@@ -70,7 +70,7 @@ Um arquivo aberto em outro programa espera ser fechado.
 
 ## Trocar de conta, de pasta ou de computador
 
-No painel, clique em **Trocar conta ou pasta** e depois em **Entrar com o Google**. No navegador, **Usar outra conta** deixa escolher. Serve também para trocar o endereço.
+No painel, clique em **Trocar conta ou pasta** e depois em **Entrar com o Google**. No navegador, **Entrar com outra conta Google** deixa escolher. Serve também para trocar o endereço.
 
 Cada conta tem a sua pasta. Se a sugerida já for de outra, o programa usa `Conceito Cloud - <e-mail>`; os arquivos da conta anterior ficam onde estavam.
 
