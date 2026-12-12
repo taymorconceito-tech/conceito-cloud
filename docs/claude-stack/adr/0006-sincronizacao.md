@@ -46,6 +46,8 @@ O programa de sincronização para Windows (Go, ADR 0001) mantém uma pasta loca
 - Ícone na bandeja (`fyne.io/systray`) com status (sincronizado, sincronizando, pausado, sem conexão, erro), pausar e retomar, abrir a pasta e abrir a web.
 - Login pela senha de app (ADR 0003), guardada no Gerenciador de Credenciais do Windows.
 
+**Instalação (2026-12-12):** o instalador é o próprio programa. Aberto fora de `%LocalAppData%\ConceitoCloud`, ele se copia para lá, cria o atalho no menu Iniciar e a entrada em "Aplicativos instalados", sem administrador. Evita uma ferramenta a mais (NSIS, Inno Setup) para gerar um arquivo só.
+
 ## Consequências
 
 Mais fácil:

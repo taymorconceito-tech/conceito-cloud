@@ -12,8 +12,10 @@ import (
 	"os/signal"
 	"strings"
 
+	"conceito-cloud/sync/internal/bandeja"
 	"conceito-cloud/sync/internal/cofre"
 	"conceito-cloud/sync/internal/config"
+	"conceito-cloud/sync/internal/instalador"
 	"conceito-cloud/sync/internal/nuvem"
 )
 
@@ -24,6 +26,10 @@ const uso = `Uso: conceito-sync <comando>
   rodar    sincroniza sem ícone, mostrando o andamento aqui, até Ctrl+C
   status   mostra a conta e confere a conexão
   sair     esquece a conta neste computador; os arquivos da pasta ficam
+
+  instalar      põe o programa no Windows, com atalho no menu Iniciar (é o que um clique duplo
+                no instalador faz)
+  desinstalar   tira o programa e a conta deste computador; os arquivos da pasta ficam
 `
 
 func main() {
@@ -51,18 +57,28 @@ func executar(ctx context.Context, args []string, entrada io.Reader, saida io.Wr
 		return abrir(ctx, saida)
 	case "rodar":
 		return rodar(ctx, saida)
+	case "instalar":
+		return falhaAoAbrir(instalar(saida))
+	case "desinstalar":
+		return falhaAoAbrir(desinstalar(saida))
 	case "":
-		// Clique duplo: sem conta ainda, a janela que se abriu serve para entrar.
-		if semConta() && cliqueDuplo() {
+		if !cliqueDuplo() {
+			fmt.Fprint(saida, uso)
+			return nil
+		}
+		if !instalador.Instalado() {
+			return falhaAoAbrir(instalar(saida))
+		}
+		// Sem conta ainda, a janela que se abriu serve para entrar.
+		if semConta() {
 			if err := entrar(ctx, nil, entrada, saida); err != nil {
 				return falhaAoAbrir(err)
 			}
+			// Só na primeira vez: depois vale o que a pessoa escolher no ícone. Se falhar, o menu
+			// mostra desmarcado.
+			_ = bandeja.IniciarComWindows(true, "abrir")
 		}
-		if cliqueDuplo() {
-			return abrir(ctx, saida)
-		}
-		fmt.Fprint(saida, uso)
-		return nil
+		return abrir(ctx, saida)
 	case "ajuda", "-h", "--help":
 		fmt.Fprint(saida, uso)
 		return nil

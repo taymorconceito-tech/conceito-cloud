@@ -76,6 +76,7 @@ Plano concluído: os 47 passos estão feitos. **Falta o que depende de pessoas**
 - [x] 45. Serviço `backup` (deploy/backup), `scripts/testar-restauracao.sh` e `scripts/restaurar-backup.sh`
 - [x] 46. `BACKUP_SENHA` no gerar-segredos e guia de instalação (docs/guia-de-instalacao.md)
 - [x] 47. QA com as imagens de produção, auditoria de segurança, revisão de perda de dados e README final
+- [x] 48. (extra) Instalador para Windows; falta testar num Windows de verdade
 
 ## Versões conferidas na instalação (2026-12-11)
 - Mudaram de versão principal desde o plano, usamos a atual: react-router 8, firebase (web) 13, vite-plugin-pwa 2.
@@ -132,6 +133,7 @@ Plano concluído: os 47 passos estão feitos. **Falta o que depende de pessoas**
 - A aparência da interface: conferida no Chrome sem tela (computador, celular, claro e escuro), mas não num aparelho. As cores são uma proposta; trocam-se em `apps/web/src/estilo.css`, e o ícone em `apps/web/public`.
 - `conceito-sync entrar` num Windows de verdade: gravação no Gerenciador de Credenciais e senha oculta na digitação (aqui só foi compilado para Windows).
 - Programa de sincronização num Windows de verdade: rodar `go test ./...` em `sync/` (sem o servidor, `-short`), arquivo aberto no Office, arquivo somente leitura, caminhos com mais de 260 caracteres, OneDrive, ícone da bandeja e desligamento cancelado. Aqui tudo isso só foi compilado.
+- O instalador num Windows de verdade (`ConceitoCloud-Instalador.exe`, extra pedido em 2026-12-12): instalar, errar a senha e reabrir pelo menu Iniciar, reiniciar o Windows, instalar por cima com o programa aberto, desinstalar pelas Configurações. Aqui só a cópia e a limpeza de arquivos foram testadas; atalho, registro e janelas só foram compilados.
 - O guia de uso num Windows de verdade: WinFsp, rclone montado, atalho de inicialização, e a unidade nativa com o ajuste do registro.
 - Tailscale real: entrada na rede com a chave, endereço https e Funnel (ligar, abrir um link de fora, desligar). Só com a conta de vocês; a lista está no passo 7 do guia de instalação.
 - O guia de instalação num mini PC de verdade, inclusive desconectar e reconectar o disco USB.

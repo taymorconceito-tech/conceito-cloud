@@ -15,12 +15,8 @@ import (
 // config.Diretorio). Se já houver um, o erro é ErrJaRodando. Chame soltar ao encerrar; se o
 // processo morrer, o Windows solta sozinho.
 func InstanciaUnica(dir string) (soltar func(), err error) {
-	abs, err := filepath.Abs(dir)
-	if err != nil {
-		return nil, err
-	}
 	// Global: a mesma conta pode estar aberta em duas sessões, e a pasta é uma só.
-	nome, err := windows.UTF16PtrFromString(fmt.Sprintf(`Global\ConceitoCloudSync-%x`, sha256.Sum256([]byte(strings.ToLower(abs)))))
+	nome, err := nomeDaConta(`Global\ConceitoCloudSync-`, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -36,4 +32,13 @@ func InstanciaUnica(dir string) (soltar func(), err error) {
 		return nil, fmt.Errorf("não consegui conferir se o programa já está aberto: %w", err)
 	}
 	return sync.OnceFunc(func() { _ = windows.CloseHandle(h) }), nil
+}
+
+// nomeDaConta é um nome do Windows próprio desta pasta de configuração.
+func nomeDaConta(prefixo, dir string) (*uint16, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	return windows.UTF16PtrFromString(fmt.Sprintf("%s%x", prefixo, sha256.Sum256([]byte(strings.ToLower(abs)))))
 }

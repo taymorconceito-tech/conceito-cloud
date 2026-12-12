@@ -159,6 +159,9 @@ func emPNG(f figura, lado int) []byte {
 	return b.Bytes()
 }
 
+// Icone é o desenho do programa, em .ico, para os atalhos.
+func Icone() []byte { return emICO(figuraOk) }
+
 // emICO junta os tamanhos num .ico com PNG dentro, aceito pelo Windows desde o Vista.
 func emICO(f figura) []byte {
 	le := binary.LittleEndian

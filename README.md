@@ -40,4 +40,4 @@ A interface abre em `http://localhost:5173`. Para entrar sem o Google, ligue o a
 | `npm run test:deploy` | nginx, link público, compose e backup |
 | `npm run test:sync` | Programa de sincronização, contra o servidor de verdade |
 | `npm run lint`, `npm run format` | Estilo do código |
-| `bash scripts/gerar-sync.sh` | Gera o `conceito-sync.exe` em `sync/dist` |
+| `bash scripts/gerar-sync.sh` | Gera o `ConceitoCloud-Instalador.exe` em `sync/dist` |

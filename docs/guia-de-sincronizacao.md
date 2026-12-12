@@ -9,15 +9,18 @@ Se você só quer ver os arquivos da nuvem sem ocupar o disco, use [a unidade co
 Precisa de Windows 10 ou 11 de 64 bits e do Tailscale ligado.
 
 1. Na nuvem, pelo navegador, [crie uma senha de app](guia-de-uso.md#criar-uma-senha-de-app) para este computador e copie-a.
-2. Crie a pasta `C:\Users\<você>\AppData\Local\ConceitoCloud` e ponha nela o `conceito-sync.exe`. Pode ser outro lugar, mas fixo: se o programa mudar de pasta, ele para de iniciar com o Windows.
-3. Dê dois cliques no programa. O Windows pode avisar que "protegeu o computador", porque o programa não tem assinatura paga: confira que o arquivo é o que você recebeu de quem cuida da nuvem, clique em **Mais informações** e em **Executar assim mesmo**.
+2. Dê dois cliques no `ConceitoCloud-Instalador.exe`. O Windows pode avisar que "protegeu o computador", porque o programa não tem assinatura paga: confira que o arquivo é o que você recebeu de quem cuida da nuvem, clique em **Mais informações** e em **Executar assim mesmo**.
+3. Confirme a instalação. Ela vale só para a sua conta do Windows e não pede senha de administrador.
 4. Responda às perguntas na janela que se abre:
    - **Endereço da nuvem:** por exemplo, `nuvem.exemplo.ts.net`
    - **E-mail:** o mesmo da nuvem
    - **Senha de app:** cole a senha (ela não aparece) e tecle Enter
    - **Pasta neste computador:** Enter aceita a sugestão, `C:\Users\<você>\Conceito Cloud`
 5. A janela se fecha e aparece um ícone ao lado do relógio. Se não o vir, clique na setinha **^**.
-6. Clique no ícone e marque **Iniciar com o Windows**.
+
+Se errar a senha ou fechar a janela antes do fim, abra **Conceito Cloud** no menu Iniciar e responda de novo.
+
+O programa passa a abrir junto com o Windows. Para mudar isso, desmarque **Iniciar com o Windows** no menu do ícone. Depois de instalar, pode apagar o arquivo do instalador.
 
 Escolha uma pasta que **não** esteja dentro do OneDrive, do Google Drive ou do Dropbox: dois programas mexendo nos mesmos arquivos geram cópias e confusão.
 
@@ -67,7 +70,7 @@ Um arquivo aberto em outro programa espera ser fechado.
 
 ## Trocar de conta, de pasta ou de computador
 
-Abra o PowerShell na pasta do programa:
+Abra o PowerShell e vá para a pasta do programa com `cd $env:LocalAppData\ConceitoCloud`. Depois:
 
 | Para | Comando |
 |---|---|
@@ -79,9 +82,9 @@ Antes, feche o programa: ícone, **Sair**. Depois, abra-o de novo.
 
 Ao trocar de pasta, mova a antiga inteira para o lugar novo antes de rodar `entrar`. Assim nada precisa ser baixado de novo.
 
-**Atualizar o programa:** saia pelo ícone, troque o `conceito-sync.exe` pelo novo, no mesmo lugar, e abra.
+**Atualizar o programa:** dê dois cliques no instalador novo. Ele fecha o programa, troca e abre de novo; a conta e os arquivos continuam como estão.
 
-**Desinstalar:** desmarque **Iniciar com o Windows**, escolha **Sair**, rode `sair` como acima e apague a pasta `AppData\Local\ConceitoCloud`. No navegador, revogue a senha de app.
+**Desinstalar:** em **Configurações** do Windows, **Aplicativos**, **Aplicativos instalados**, procure **Conceito Cloud** e escolha **Desinstalar**. Os arquivos da pasta sincronizada ficam no computador. No navegador, revogue a senha de app.
 
 **Perdeu o computador?** Revogue a senha de app dele no navegador, em **Configurações**. Ele deixa de sincronizar, mas os arquivos que já estavam no disco continuam lá: por isso, ative a criptografia do Windows (BitLocker).
 
@@ -89,6 +92,7 @@ Ao trocar de pasta, mova a antiga inteira para o lugar novo antes de rodar `entr
 
 | O que aparece | O que fazer |
 |---|---|
+| O programa está aberto e não fechou | No ícone, escolha **Sair** e abra o instalador de novo |
 | Sem conexão | Veja se o Tailscale está ligado e na conta certa |
 | A nuvem recusou a senha de app | Crie outra no navegador e rode `entrar` |
 | A pasta sincronizada não está no lugar | Ela foi movida, renomeada ou está num disco desconectado. Ponha-a de volta; nada é excluído enquanto isso |
@@ -105,4 +109,4 @@ Num computador com Go 1.27, ou no Codespace do projeto:
 scripts/gerar-sync.sh
 ```
 
-O resultado é `sync/dist/conceito-sync.exe`, com a soma SHA-256 ao lado para conferência. A versão, com a data e o commit, aparece no menu do ícone. O programa não se atualiza sozinho.
+O resultado é `sync/dist/ConceitoCloud-Instalador.exe`, com a soma SHA-256 ao lado para conferência. A versão, com a data e o commit, aparece no menu do ícone. O programa não se atualiza sozinho.

@@ -104,6 +104,13 @@ func abrirEstado(dir string, c config.Config, anotar func(string)) (*estado.Esta
 	}
 }
 
+// aoPedirSaida deixa o instalador fechar o programa para atualizar ou remover.
+func aoPedirSaida(parar context.CancelFunc) {
+	if dir, err := config.Diretorio(); err == nil {
+		bandeja.AoPedirSaida(dir, parar)
+	}
+}
+
 // abrir sincroniza com o ícone, até a pessoa escolher Sair.
 func abrir(ctx context.Context, saida io.Writer) error {
 	m, c, fechar, err := preparar()
@@ -115,6 +122,7 @@ func abrir(ctx context.Context, saida io.Writer) error {
 	soltarJanela()
 	ctx, parar := context.WithCancel(ctx)
 	defer parar()
+	aoPedirSaida(parar)
 	fim := make(chan struct{})
 	go func() { defer close(fim); _ = m.Rodar(ctx) }()
 	err = bandeja.Rodar(ctx, m, bandeja.Opcoes{Pasta: c.Pasta, Nuvem: c.Servidor, Versao: nuvem.Versao, ArgumentosInicio: []string{"abrir"}})
@@ -135,6 +143,9 @@ func rodar(ctx context.Context, saida io.Writer) error {
 		return err
 	}
 	defer fechar()
+	ctx, parar := context.WithCancel(ctx)
+	defer parar()
+	aoPedirSaida(parar)
 	fmt.Fprintf(saida, "Sincronizando %s com %s. Ctrl+C para parar.\n", c.Pasta, c.Servidor)
 	status, cancelar := m.Observar()
 	var grupo sync.WaitGroup
