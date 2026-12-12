@@ -44,7 +44,7 @@ O programa de sincronização para Windows (Go, ADR 0001) mantém uma pasta loca
 
 **Interface:**
 - Ícone na bandeja (`fyne.io/systray`) com status (sincronizado, sincronizando, pausado, sem conexão, erro), pausar e retomar, abrir a pasta e abrir a web.
-- Login pela senha de app (ADR 0003), guardada no Gerenciador de Credenciais do Windows. Em vez de digitá-la, a pessoa pode clicar em **Entrar com o Google**: o programa abre a nuvem no navegador, a pessoa confirma a conta, e a página devolve a `127.0.0.1` um código de uso único, válido por 2 minutos, que só o programa que começou o pedido troca por uma senha de app (PKCE). A senha nunca passa pelo navegador.
+- Login pela senha de app (ADR 0003), guardada no Gerenciador de Credenciais do Windows. No Windows a pessoa não a digita: clica em **Entrar com o Google**: o programa abre a nuvem no navegador, a pessoa confirma a conta, e a página devolve a `127.0.0.1` um código de uso único, válido por 2 minutos, que só o programa que começou o pedido troca por uma senha de app (PKCE). A senha nunca passa pelo navegador.
 
 **Instalação (2026-12-12):** o instalador é o próprio programa. Aberto fora de `%LocalAppData%\ConceitoCloud`, ele se copia para lá, cria o atalho no menu Iniciar e a entrada em "Aplicativos instalados", sem administrador. Evita uma ferramenta a mais (NSIS, Inno Setup) para gerar um arquivo só.
 

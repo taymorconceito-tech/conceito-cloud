@@ -256,14 +256,14 @@ func conectarEAbrir(ctx context.Context, t *tela) error {
 			return err
 		}
 	}
-	e := janela.Estado{Tela: janela.Entrar, Servidor: strings.TrimPrefix(anterior.Servidor, "https://"), Usuario: anterior.Usuario, Pasta: anterior.Pasta}
+	e := janela.Estado{Tela: janela.Entrar, Servidor: strings.TrimPrefix(anterior.Servidor, "https://"), Pasta: anterior.Pasta}
 	t.mudar(func() janela.Estado { return e }, nil)
 	if err := t.j.Mostrar(); err != nil {
 		return err
 	}
 	conectou := t.etapa(ctx, e, func(ctx context.Context, p janela.Pedido) error {
 		return t.conectar(ctx, dir, e.Pasta, p)
-	}, "google", "entrar")
+	}, "google")
 	if !conectou {
 		return nil
 	}
@@ -274,25 +274,18 @@ func conectarEAbrir(ctx context.Context, t *tela) error {
 	return sincronizarCom(ctx, t, false)
 }
 
-// conectar liga a conta que a pessoa escolheu no navegador ("google") ou a da senha de app digitada
-// ("entrar"). sugerida é a pasta que a janela propôs.
+// conectar liga a conta que a pessoa escolheu no navegador. sugerida é a pasta que a janela propôs.
 func (t *tela) conectar(ctx context.Context, dir, sugerida string, p janela.Pedido) error {
-	c := config.Config{Usuario: strings.TrimSpace(p.Usuario), Pasta: p.Pasta}
+	var c config.Config
 	var err error
 	if c.Servidor, err = config.NormalizarServidor(p.Servidor); err != nil {
 		return err
 	}
-	// Senha copiada da página costuma vir com espaço em volta.
-	senha := strings.TrimSpace(p.Senha)
-	if p.Acao == "google" {
-		espera, cancelar := t.esperar(ctx)
-		c.Usuario, senha, err = nuvem.EntrarPeloNavegador(espera, c.Servidor, nomeDoComputador(), abrirNavegador)
-		cancelar()
-		if err != nil {
-			return explicar(err)
-		}
-	} else if c.Usuario == "" || senha == "" {
-		return errors.New("preencha o e-mail e a senha de app")
+	espera, cancelar := t.esperar(ctx)
+	defer cancelar()
+	var senha string
+	if c.Usuario, senha, err = nuvem.EntrarPeloNavegador(espera, c.Servidor, nomeDoComputador(), abrirNavegador); err != nil {
+		return explicar(err)
 	}
 	if _, err := conferirConta(ctx, &c, senha); err != nil {
 		return err

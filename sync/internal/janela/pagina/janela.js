@@ -56,7 +56,7 @@ function desenhar() {
     if (abrir && s.hidden && e.tela === 'entrar') {
       // Só ao chegar nesta tela: depois vale o que a pessoa digitou.
       const f = $('form', s);
-      for (const campo of ['servidor', 'usuario', 'pasta']) f.elements[campo].value = e[campo];
+      for (const campo of ['servidor', 'pasta']) f.elements[campo].value = e[campo];
       s.hidden = false;
       (f.elements.servidor.value ? $('.principal', f) : f.elements.servidor).focus();
     }
@@ -144,19 +144,11 @@ $('#cancelar').addEventListener('click', () => window.close());
 $('form').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const f = ev.currentTarget;
-  // Enter num campo aciona o primeiro botão do formulário: o que vale é onde a pessoa está.
-  const comSenha = $('#com-senha').contains(document.activeElement);
   const dados = Object.fromEntries(new FormData(f));
-  if (comSenha) {
-    void agir('entrar', dados, $('#com-senha button'));
-    return;
-  }
-  delete dados.senha;
   if (ocupado) return;
   const esperar = (sim) => {
     $('#esperando').hidden = !sim;
     $('#dica-google').hidden = sim;
-    $('#com-senha').hidden = sim;
   };
   esperar(true);
   void agir('google', dados, $('.principal', f)).finally(() => esperar(false));

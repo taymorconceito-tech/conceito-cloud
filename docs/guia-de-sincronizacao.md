@@ -16,7 +16,7 @@ Precisa de Windows 10 ou 11 de 64 bits e do Tailscale ligado.
 4. Clique em **Entrar com o Google**. O navegador abre a nuvem: entre, confira se a conta é a certa e clique em **Conectar**. Para entrar com outra, clique em **Entrar com outra conta Google**.
 5. Volte à janela do programa. Ela passa a mostrar o andamento, e aparece um ícone ao lado do relógio. Se não o vir, clique na setinha **^**.
 
-Sem o Google, abra **Usar senha de app** na mesma janela e use o e-mail e uma [senha de app](guia-de-uso.md#criar-uma-senha-de-app) criada na nuvem.
+Se o Google estiver fora do ar, o administrador pode usar **Acesso de emergência** na tela de login do navegador.
 
 Pode fechar a janela: a sincronização continua. Para vê-la de novo, abra **Conceito Cloud** no menu Iniciar ou escolha **Abrir o painel** no ícone.
 
@@ -88,7 +88,7 @@ Ao trocar de pasta, mova a antiga inteira para o lugar novo antes de fazer a tro
 |---|---|
 | O programa está aberto e não fechou | No ícone, escolha **Sair** e abra o instalador de novo |
 | Sem conexão | Veja se o Tailscale está ligado e na conta certa |
-| A nuvem recusou a senha de app | Ela foi revogada. Use **Trocar conta ou pasta** e entre de novo |
+| O acesso deste computador foi cancelado | A senha de app dele foi revogada, ou a conta foi desativada. Use **Trocar conta ou pasta** e entre de novo |
 | A pasta sincronizada não está no lugar | Ela foi movida, renomeada ou está num disco desconectado. Ponha-a de volta; nada é excluído enquanto isso |
 | Falta a pasta de um dos espaços | Alguém apagou ou renomeou `Empresa` ou `Pessoal`. Desfaça; se não der, crie a pasta vazia com o mesmo nome e escolha **Trazer de volta** |
 | Esta pasta já foi ligada a outra conta | Use **Trocar conta ou pasta** e escolha outra |

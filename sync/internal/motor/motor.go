@@ -362,7 +362,7 @@ func (m *Motor) umCiclo(ctx context.Context) time.Duration {
 func explicar(err error) string {
 	switch {
 	case nuvem.TemStatus(err, 401):
-		return "A nuvem recusou a senha de app. Crie outra e use Trocar conta ou pasta"
+		return "O acesso deste computador foi cancelado. Use Trocar conta ou pasta e entre de novo"
 	case nuvem.TemStatus(err, 429):
 		return "Muitas tentativas com a senha errada. Nova tentativa em alguns minutos"
 	case errors.Is(err, varredura.ErrRaizAlheia):

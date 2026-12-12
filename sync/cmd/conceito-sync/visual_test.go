@@ -20,11 +20,8 @@ import (
 	"conceito-cloud/sync/internal/varredura"
 )
 
-// Conecta pela etapa da janela, com a nuvem de verdade, sem abrir navegador.
-func TestConectarPelaJanela(t *testing.T) {
-	s := servidorteste.Iniciar(t)
-	dir, pasta := t.TempDir(), filepath.Join(t.TempDir(), "Nuvem")
-	t.Setenv("CONCEITO_SYNC_DIR", dir)
+// A etapa só termina quando a ação dela dá certo, e aí não aceita mais nada.
+func TestEtapaDaJanela(t *testing.T) {
 	tl, err := novaTela("teste")
 	if err != nil {
 		t.Fatal(err)
@@ -32,32 +29,30 @@ func TestConectarPelaJanela(t *testing.T) {
 	defer tl.j.Encerrar()
 	fim := make(chan bool, 1)
 	go func() {
-		fim <- tl.etapa(t.Context(), janela.Estado{Tela: janela.Entrar}, func(ctx context.Context, p janela.Pedido) error {
-			return tl.conectar(ctx, dir, pasta, p)
-		}, "entrar")
+		fim <- tl.etapa(t.Context(), janela.Estado{Tela: janela.Entrar}, func(_ context.Context, p janela.Pedido) error {
+			if p.Servidor == "" {
+				return errors.New("sem endereço")
+			}
+			return nil
+		}, "google")
 	}()
 	for limite := time.Now().Add(5 * time.Second); tl.ver().Tela != janela.Entrar; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(limite) {
 			t.Fatal("a etapa não apareceu")
 		}
 	}
-	conta := s.Contas[0]
-	p := janela.Pedido{Acao: "entrar", Servidor: s.URL, Usuario: conta.Usuario, Senha: "errada", Pasta: pasta}
-	if err := tl.pedir(t.Context(), p); err == nil || !strings.Contains(err.Error(), "incorretos") {
-		t.Fatalf("senha errada: %v", err)
+	if err := tl.pedir(t.Context(), janela.Pedido{Acao: "google"}); err == nil || err.Error() != "sem endereço" {
+		t.Fatalf("o erro da ação: %v", err)
 	}
 	if err := tl.pedir(t.Context(), janela.Pedido{Acao: "remover"}); err == nil {
 		t.Fatal("aceitou o botão de outra tela")
 	}
-	p.Senha = " " + conta.Senha + " " // colada com espaços
+	p := janela.Pedido{Acao: "google", Servidor: "nuvem"}
 	if err := tl.pedir(t.Context(), p); err != nil {
 		t.Fatal(err)
 	}
 	if !<-fim {
 		t.Fatal("a etapa não terminou")
-	}
-	if c, err := config.Ler(dir); err != nil || c.Pasta != pasta {
-		t.Fatalf("configuração: %+v, %v", c, err)
 	}
 	if err := tl.pedir(t.Context(), p); err == nil {
 		t.Fatal("aceitou conectar duas vezes")

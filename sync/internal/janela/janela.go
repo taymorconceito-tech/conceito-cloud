@@ -30,7 +30,7 @@ const (
 	Fim Tela = "fim"
 )
 
-// Estado é tudo o que a janela mostra. A senha nunca passa por aqui.
+// Estado é tudo o que a janela mostra. Nenhuma senha passa por aqui.
 type Estado struct {
 	Tela     Tela   `json:"tela"`
 	Versao   string `json:"versao"`
@@ -63,8 +63,6 @@ type Aviso struct {
 type Pedido struct {
 	Acao     string `json:"acao"`
 	Servidor string `json:"servidor"`
-	Usuario  string `json:"usuario"`
-	Senha    string `json:"senha"`
 	Pasta    string `json:"pasta"`
 	Pedido   string `json:"pedido"`
 	Ligar    bool   `json:"ligar"`

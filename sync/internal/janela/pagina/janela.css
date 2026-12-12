@@ -109,10 +109,6 @@ form input {
   color: var(--suave);
   opacity: 0.75;
 }
-/* Não é type=password para o navegador não oferecer guardá-la. */
-.senha {
-  -webkit-text-security: disc;
-}
 button {
   min-height: 40px;
   padding: 0 16px;
@@ -294,13 +290,4 @@ footer {
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
-}
-#com-senha[open] {
-  padding-bottom: 14px;
-}
-#com-senha label {
-  margin-top: 12px;
-}
-#com-senha button {
-  margin-top: 14px;
 }
