@@ -4,7 +4,7 @@ package cofre
 
 import "errors"
 
-var ErrSemSenha = errors.New("nenhuma senha guardada: rode conceito-sync entrar")
+var ErrSemSenha = errors.New("nenhuma senha guardada: conecte a conta de novo")
 
 // Uma entrada por servidor e usuário, para trocar de conta não apagar a outra.
 func alvo(servidor, usuario string) string {

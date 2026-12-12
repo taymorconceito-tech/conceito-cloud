@@ -48,6 +48,8 @@ O programa de sincronização para Windows (Go, ADR 0001) mantém uma pasta loca
 
 **Instalação (2026-12-12):** o instalador é o próprio programa. Aberto fora de `%LocalAppData%\ConceitoCloud`, ele se copia para lá, cria o atalho no menu Iniciar e a entrada em "Aplicativos instalados", sem administrador. Evita uma ferramenta a mais (NSIS, Inno Setup) para gerar um arquivo só.
 
+**Janela (2026-12-12):** as telas de instalar, conectar, acompanhar e remover são uma página embutida no programa, servida só em `127.0.0.1` com senha sorteada a cada abertura, e mostrada pelo Edge em modo de aplicativo. Não acrescenta dependência e pode ser testada fora do Windows.
+
 ## Consequências
 
 Mais fácil:

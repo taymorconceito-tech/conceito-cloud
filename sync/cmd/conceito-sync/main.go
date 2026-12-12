@@ -12,7 +12,6 @@ import (
 	"os/signal"
 	"strings"
 
-	"conceito-cloud/sync/internal/bandeja"
 	"conceito-cloud/sync/internal/cofre"
 	"conceito-cloud/sync/internal/config"
 	"conceito-cloud/sync/internal/instalador"
@@ -22,14 +21,13 @@ import (
 const uso = `Uso: conceito-sync <comando>
 
   entrar   liga este computador à nuvem (pede o endereço, o e-mail e a senha de app)
-  abrir    sincroniza, com um ícone ao lado do relógio (é o que um clique duplo faz)
+  abrir    sincroniza, com um ícone ao lado do relógio
   rodar    sincroniza sem ícone, mostrando o andamento aqui, até Ctrl+C
   status   mostra a conta e confere a conexão
   sair     esquece a conta neste computador; os arquivos da pasta ficam
 
-  instalar      põe o programa no Windows, com atalho no menu Iniciar (é o que um clique duplo
-                no instalador faz)
-  desinstalar   tira o programa e a conta deste computador; os arquivos da pasta ficam
+  instalar      abre a janela que põe o programa no Windows, com atalho no menu Iniciar
+  desinstalar   abre a janela que tira o programa e a conta deste computador; os arquivos da pasta ficam
 `
 
 func main() {
@@ -48,37 +46,31 @@ func executar(ctx context.Context, args []string, entrada io.Reader, saida io.Wr
 	}
 	switch comando {
 	case "entrar":
+		if comJanelas {
+			return falhaAoAbrir(conectarNaJanela(ctx))
+		}
 		return entrar(ctx, args, entrada, saida)
 	case "status":
 		return status(ctx, saida)
 	case "sair":
 		return sair(saida)
 	case "abrir":
-		return abrir(ctx, saida)
+		return falhaAoAbrir(abrir(ctx))
 	case "rodar":
 		return rodar(ctx, saida)
 	case "instalar":
-		return falhaAoAbrir(instalar(saida))
+		return falhaAoAbrir(instalarNaJanela(ctx))
 	case "desinstalar":
-		return falhaAoAbrir(desinstalar(saida))
+		return falhaAoAbrir(desinstalarNaJanela(ctx))
 	case "":
-		if !cliqueDuplo() {
+		if !comJanelas {
 			fmt.Fprint(saida, uso)
 			return nil
 		}
 		if !instalador.Instalado() {
-			return falhaAoAbrir(instalar(saida))
+			return falhaAoAbrir(instalarNaJanela(ctx))
 		}
-		// Sem conta ainda, a janela que se abriu serve para entrar.
-		if semConta() {
-			if err := entrar(ctx, nil, entrada, saida); err != nil {
-				return falhaAoAbrir(err)
-			}
-			// Só na primeira vez: depois vale o que a pessoa escolher no ícone. Se falhar, o menu
-			// mostra desmarcado.
-			_ = bandeja.IniciarComWindows(true, "abrir")
-		}
-		return abrir(ctx, saida)
+		return falhaAoAbrir(abrirNaJanela(ctx))
 	case "ajuda", "-h", "--help":
 		fmt.Fprint(saida, uso)
 		return nil
@@ -151,12 +143,34 @@ func entrar(ctx context.Context, args []string, entrada io.Reader, saida io.Writ
 		return err
 	}
 
+	nome, err := conferirConta(ctx, &c, senha)
+	if err != nil {
+		return err
+	}
+	if c.Pasta, err = perguntar(*pasta, "Pasta neste computador", anterior.Pasta); err != nil {
+		return err
+	}
+	if err := guardarConta(dir, &c, senha); err != nil {
+		return err
+	}
+	fmt.Fprintf(saida, "Pronto, %s. A pasta da nuvem neste computador é %s\n", nome, c.Pasta)
+	return nil
+}
+
+// conferirConta pergunta à nuvem se a senha vale, e acerta em c o e-mail como está lá.
+func conferirConta(ctx context.Context, c *config.Config, senha string) (nome string, err error) {
 	quem, err := nuvem.Novo(c.Servidor, c.Usuario, senha).Quem(ctx)
 	if err != nil {
-		return explicar(err)
+		return "", explicar(err)
 	}
 	c.Usuario = quem.Email
-	if c.Pasta, err = perguntar(*pasta, "Pasta neste computador", anterior.Pasta); err != nil {
+	return quem.Nome, nil
+}
+
+// guardarConta troca a conta deste computador por c, já conferida, e cria a pasta.
+func guardarConta(dir string, c *config.Config, senha string) error {
+	anterior, err := config.Ler(dir)
+	if err != nil && !errors.Is(err, config.ErrNaoConfigurado) {
 		return err
 	}
 	if c.Pasta, err = config.PrepararPasta(c.Pasta); err != nil {
@@ -172,7 +186,6 @@ func entrar(ctx context.Context, args []string, entrada io.Reader, saida io.Writ
 		// A senha da conta anterior não serve mais para nada aqui. Se não der para apagar, paciência.
 		_ = cofre.Apagar(anterior.Servidor, anterior.Usuario)
 	}
-	fmt.Fprintf(saida, "Pronto, %s. A pasta da nuvem neste computador é %s\n", quem.Nome, c.Pasta)
 	return nil
 }
 

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Conceito Cloud</title>
+    <link rel="icon" href="icone.svg" />
+    <link rel="stylesheet" href="janela.css" />
+    <script src="janela.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <img src="icone.svg" alt="" />
+      <h1>Conceito Cloud</h1>
+    </header>
+    <main>
+      <section id="instalar" hidden>
+        <h2 data-campo="tituloInstalar"></h2>
+        <p data-campo="textoInstalar"></p>
+        <p class="erro" role="alert" hidden></p>
+        <button class="principal" data-acao="instalar" data-ocupado="Instalando…">Instalar</button>
+      </section>
+
+      <section id="entrar" hidden>
+        <h2>Conecte este computador</h2>
+        <form>
+          <label>
+            Endereço da nuvem
+            <input name="servidor" placeholder="conceito.sua-rede.ts.net" inputmode="url" required />
+          </label>
+          <label>
+            E-mail
+            <input name="usuario" type="email" placeholder="voce@empresa.com" required />
+          </label>
+          <label>
+            Senha de app
+            <input name="senha" class="senha" required aria-describedby="dica-senha" />
+            <small id="dica-senha">Crie uma na nuvem, em Configurações. Não é a senha do Google.</small>
+          </label>
+          <label>
+            Pasta neste computador
+            <input name="pasta" required aria-describedby="dica-pasta" />
+            <small id="dica-pasta">Fora do OneDrive, do Google Drive e do Dropbox.</small>
+          </label>
+          <p class="erro" role="alert" hidden></p>
+          <button class="principal" data-ocupado="Conectando…">Conectar</button>
+        </form>
+      </section>
+
+      <section id="painel" hidden>
+        <div class="estado" role="status">
+          <svg id="figura" viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="15" />
+            <path data-figura="ok" d="M9.5 16.5l4.5 4.5 8.5-10" />
+            <path data-figura="sincronizando" d="M8 14a8.5 8.5 0 0 1 15-2.5M23.5 7v5h-5M24 18a8.5 8.5 0 0 1-15 2.5M8.5 25v-5h5" />
+            <path data-figura="pausado" d="M12.5 11v10M19.5 11v10" />
+            <path data-figura="sem-conexao" d="M10 10l12 12M22 10l-12 12" />
+            <path data-figura="atencao" d="M16 8.5v9.5M16 22.5v.2" />
+          </svg>
+          <div>
+            <h2 data-campo="titulo"></h2>
+            <p data-campo="detalhe"></p>
+          </div>
+        </div>
+        <div id="exclusoes" class="aviso" hidden>
+          <p data-campo="perguntaExclusoes"></p>
+          <div class="botoes">
+            <button data-acao="trazer">Trazer de volta</button>
+            <button class="perigo" id="excluir">Excluir nos dois lados</button>
+          </div>
+        </div>
+        <p class="erro" role="alert" hidden></p>
+        <div class="botoes">
+          <button class="principal" data-acao="pasta">Abrir a pasta</button>
+          <button data-acao="web">Abrir na web</button>
+          <button data-acao="sincronizar">Sincronizar agora</button>
+          <button id="pausar"></button>
+        </div>
+        <details id="avisos" hidden>
+          <summary></summary>
+          <ul></ul>
+        </details>
+        <dl>
+          <dt>Conta</dt>
+          <dd data-campo="usuario"></dd>
+          <dt>Nuvem</dt>
+          <dd data-campo="servidor"></dd>
+          <dt>Pasta</dt>
+          <dd data-campo="pasta"></dd>
+        </dl>
+        <label class="opcao" id="inicio"><input type="checkbox" /> Iniciar com o Windows</label>
+        <button class="simples" data-acao="trocar">Trocar conta ou pasta</button>
+      </section>
+
+      <section id="remover" hidden>
+        <h2>Remover a Conceito Cloud deste computador?</h2>
+        <p>Os arquivos da pasta sincronizada ficam no computador, mas param de ser atualizados.</p>
+        <p class="erro" role="alert" hidden></p>
+        <div class="botoes">
+          <button id="cancelar">Cancelar</button>
+          <button class="perigo" data-acao="remover" data-ocupado="Removendo…">Remover</button>
+        </div>
+      </section>
+
+      <section id="fim" hidden>
+        <h2 data-campo="mensagem"></h2>
+        <p>Você já pode fechar esta janela.</p>
+      </section>
+    </main>
+    <footer data-campo="rodape"></footer>
+  </body>
+</html>

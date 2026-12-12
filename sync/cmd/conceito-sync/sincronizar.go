@@ -19,15 +19,6 @@ import (
 	"conceito-cloud/sync/internal/nuvem"
 )
 
-func semConta() bool {
-	dir, err := config.Diretorio()
-	if err != nil {
-		return false
-	}
-	_, err = config.Ler(dir)
-	return errors.Is(err, config.ErrNaoConfigurado)
-}
-
 // preparar abre tudo o que a sincronização usa. fechar solta, na ordem certa.
 func preparar() (m *motor.Motor, c config.Config, fechar func(), err error) {
 	var passos []func()
@@ -111,31 +102,6 @@ func aoPedirSaida(parar context.CancelFunc) {
 	}
 }
 
-// abrir sincroniza com o ícone, até a pessoa escolher Sair.
-func abrir(ctx context.Context, saida io.Writer) error {
-	m, c, fechar, err := preparar()
-	if err != nil {
-		return falhaAoAbrir(err)
-	}
-	defer fechar()
-	fmt.Fprintln(saida, "Sincronizando. O ícone fica ao lado do relógio.")
-	soltarJanela()
-	ctx, parar := context.WithCancel(ctx)
-	defer parar()
-	aoPedirSaida(parar)
-	fim := make(chan struct{})
-	go func() { defer close(fim); _ = m.Rodar(ctx) }()
-	err = bandeja.Rodar(ctx, m, bandeja.Opcoes{Pasta: c.Pasta, Nuvem: c.Servidor, Versao: nuvem.Versao, ArgumentosInicio: []string{"abrir"}})
-	if errors.Is(err, bandeja.ErrFimDaSessao) || errors.Is(err, bandeja.ErrSemIcone) {
-		// Sem o ícone a sincronização continua valendo.
-		<-fim
-		return nil
-	}
-	parar()
-	<-fim
-	return err
-}
-
 // rodar sincroniza mostrando cada mudança de estado numa linha.
 func rodar(ctx context.Context, saida io.Writer) error {
 	m, c, fechar, err := preparar()
@@ -170,7 +136,7 @@ func linha(s modelo.Status) string {
 		modelo.Sincronizando:         "sincronizando",
 		modelo.Pausado:               "pausado",
 		modelo.SemConexao:            "sem conexão; tento de novo em instantes",
-		modelo.AguardandoConfirmacao: fmt.Sprintf("parado: %d exclusões de uma vez. Feche com Ctrl+C e rode conceito-sync abrir para decidir no ícone", s.Exclusoes),
+		modelo.AguardandoConfirmacao: fmt.Sprintf("parado: %d exclusões de uma vez. Feche com Ctrl+C e abra o programa para decidir", s.Exclusoes),
 		modelo.ComErro:               "erro: " + s.Detalhe,
 	}[s.Estado]
 	for _, a := range s.Avisos {

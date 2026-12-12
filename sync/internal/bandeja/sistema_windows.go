@@ -33,7 +33,7 @@ var (
 	verboAbrir        = windows.StringToUTF16Ptr("open")
 )
 
-func dadosDoIcone(f figura) []byte { return emICO(f) }
+func dadosDoIcone(f figura) []byte { return emICO(f, tamanhosDoICO...) }
 
 // esperarBarra espera a barra de tarefas existir: quando o programa inicia junto com o Windows, ele
 // pode chegar antes dela, e a biblioteca não tenta de novo.

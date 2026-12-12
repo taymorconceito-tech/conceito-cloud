@@ -10,17 +10,17 @@ Precisa de Windows 10 ou 11 de 64 bits e do Tailscale ligado.
 
 1. Na nuvem, pelo navegador, [crie uma senha de app](guia-de-uso.md#criar-uma-senha-de-app) para este computador e copie-a.
 2. Dê dois cliques no `ConceitoCloud-Instalador.exe`. O Windows pode avisar que "protegeu o computador", porque o programa não tem assinatura paga: confira que o arquivo é o que você recebeu de quem cuida da nuvem, clique em **Mais informações** e em **Executar assim mesmo**.
-3. Confirme a instalação. Ela vale só para a sua conta do Windows e não pede senha de administrador.
-4. Responda às perguntas na janela que se abre:
+3. Clique em **Instalar**. Vale só para a sua conta do Windows e não pede senha de administrador.
+4. Na janela seguinte, preencha:
    - **Endereço da nuvem:** por exemplo, `nuvem.exemplo.ts.net`
    - **E-mail:** o mesmo da nuvem
-   - **Senha de app:** cole a senha (ela não aparece) e tecle Enter
-   - **Pasta neste computador:** Enter aceita a sugestão, `C:\Users\<você>\Conceito Cloud`
-5. A janela se fecha e aparece um ícone ao lado do relógio. Se não o vir, clique na setinha **^**.
+   - **Senha de app:** cole a senha que você criou
+   - **Pasta neste computador:** pode deixar a sugestão, `C:\Users\<você>\Conceito Cloud`
+5. Clique em **Conectar**. A janela passa a mostrar o andamento, e aparece um ícone ao lado do relógio. Se não o vir, clique na setinha **^**.
 
-Se errar a senha ou fechar a janela antes do fim, abra **Conceito Cloud** no menu Iniciar e responda de novo.
+Pode fechar a janela: a sincronização continua. Para vê-la de novo, abra **Conceito Cloud** no menu Iniciar ou escolha **Abrir o painel** no ícone.
 
-O programa passa a abrir junto com o Windows. Para mudar isso, desmarque **Iniciar com o Windows** no menu do ícone. Depois de instalar, pode apagar o arquivo do instalador.
+O programa passa a abrir junto com o Windows. Para mudar isso, desmarque **Iniciar com o Windows** no painel. Depois de instalar, pode apagar o arquivo do instalador.
 
 Escolha uma pasta que **não** esteja dentro do OneDrive, do Google Drive ou do Dropbox: dois programas mexendo nos mesmos arquivos geram cópias e confusão.
 
@@ -70,17 +70,9 @@ Um arquivo aberto em outro programa espera ser fechado.
 
 ## Trocar de conta, de pasta ou de computador
 
-Abra o PowerShell e vá para a pasta do programa com `cd $env:LocalAppData\ConceitoCloud`. Depois:
+No painel, clique em **Trocar conta ou pasta**. Serve também para trocar a senha de app ou o endereço.
 
-| Para | Comando |
-|---|---|
-| Trocar a senha de app, a pasta ou o endereço | `.\conceito-sync.exe entrar` |
-| Conferir a conta e a conexão | `.\conceito-sync.exe status` |
-| Desligar este computador da nuvem (os arquivos ficam) | `.\conceito-sync.exe sair` |
-
-Antes, feche o programa: ícone, **Sair**. Depois, abra-o de novo.
-
-Ao trocar de pasta, mova a antiga inteira para o lugar novo antes de rodar `entrar`. Assim nada precisa ser baixado de novo.
+Ao trocar de pasta, mova a antiga inteira para o lugar novo antes de fazer a troca. Assim nada precisa ser baixado de novo.
 
 **Atualizar o programa:** dê dois cliques no instalador novo. Ele fecha o programa, troca e abre de novo; a conta e os arquivos continuam como estão.
 
@@ -94,10 +86,10 @@ Ao trocar de pasta, mova a antiga inteira para o lugar novo antes de rodar `entr
 |---|---|
 | O programa está aberto e não fechou | No ícone, escolha **Sair** e abra o instalador de novo |
 | Sem conexão | Veja se o Tailscale está ligado e na conta certa |
-| A nuvem recusou a senha de app | Crie outra no navegador e rode `entrar` |
+| A nuvem recusou a senha de app | Crie outra no navegador e use **Trocar conta ou pasta** |
 | A pasta sincronizada não está no lugar | Ela foi movida, renomeada ou está num disco desconectado. Ponha-a de volta; nada é excluído enquanto isso |
 | Falta a pasta de um dos espaços | Alguém apagou ou renomeou `Empresa` ou `Pessoal`. Desfaça; se não der, crie a pasta vazia com o mesmo nome e escolha **Trazer de volta** |
-| Esta pasta já foi ligada a outra conta | Rode `entrar` e escolha outra pasta |
+| Esta pasta já foi ligada a outra conta | Use **Trocar conta ou pasta** e escolha outra |
 | O programa já está aberto | Procure o ícone na setinha **^** |
 | Outro problema | Mande a quem cuida da nuvem o arquivo `AppData\Local\ConceitoCloud\sincronizacao.log`. Ele traz nomes de arquivos, mas não o conteúdo nem a senha |
 

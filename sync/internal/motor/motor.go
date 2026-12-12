@@ -359,11 +359,11 @@ func (m *Motor) umCiclo(ctx context.Context) time.Duration {
 func explicar(err error) string {
 	switch {
 	case nuvem.TemStatus(err, 401):
-		return "A nuvem recusou a senha de app. Crie outra e rode conceito-sync entrar"
+		return "A nuvem recusou a senha de app. Crie outra e use Trocar conta ou pasta"
 	case nuvem.TemStatus(err, 429):
 		return "Muitas tentativas com a senha errada. Nova tentativa em alguns minutos"
 	case errors.Is(err, varredura.ErrRaizAlheia):
-		return "Esta pasta já foi ligada a outra conta. Rode conceito-sync entrar e escolha outra pasta"
+		return "Esta pasta já foi ligada a outra conta. Use Trocar conta ou pasta e escolha outra"
 	case errors.Is(err, varredura.ErrRaizSumiu):
 		return "A pasta sincronizada não está no lugar. Se ela está em outro disco, conecte-o"
 	case errors.Is(err, varredura.ErrEspacoSumiu):

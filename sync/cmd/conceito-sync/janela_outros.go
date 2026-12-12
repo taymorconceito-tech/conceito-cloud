@@ -2,17 +2,7 @@
 
 package main
 
-import (
-	"fmt"
-	"io"
-)
-
-func cliqueDuplo() bool { return false }
-
-func soltarJanela() {}
+// comJanelas: fora do Windows os comandos usam só o terminal.
+const comJanelas = false
 
 func falhaAoAbrir(err error) error { return err }
-
-func perguntarNaJanela(string) bool { return true }
-
-func avisarNaJanela(saida io.Writer, texto string) { fmt.Fprintln(saida, texto) }

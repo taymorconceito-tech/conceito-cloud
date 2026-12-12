@@ -96,9 +96,8 @@ func caminhoDoAtalho() (string, error) {
 	return filepath.Join(menu, nomeVisivel+".lnk"), nil
 }
 
-// Abrir abre o programa instalado como um clique duplo: com janela própria, onde ele pede a conta.
-// exec.Command não serve: ligaria a entrada do programa ao vazio.
-func Abrir() error {
+// Abrir abre o programa instalado, como um clique duplo, com um comando opcional.
+func Abrir(comando ...string) error {
 	dir, err := Diretorio()
 	if err != nil {
 		return err
@@ -111,8 +110,12 @@ func Abrir() error {
 	if err != nil {
 		return err
 	}
+	argumentos, err := windows.UTF16PtrFromString(windows.ComposeCommandLine(comando))
+	if err != nil {
+		return err
+	}
 	return comCOM(func() error {
-		return windows.ShellExecute(0, nil, programa, nil, pasta, windows.SW_SHOWNORMAL)
+		return windows.ShellExecute(0, nil, programa, argumentos, pasta, windows.SW_SHOWNORMAL)
 	})
 }
 

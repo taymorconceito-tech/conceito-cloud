@@ -21,6 +21,7 @@ const (
 	// A opção que não apaga nada vem primeiro, mais perto do ponteiro.
 	itemTrazer
 	itemExcluir
+	itemPainel
 	itemPasta
 	itemWeb
 	itemSincronizar

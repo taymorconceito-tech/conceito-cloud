@@ -13,7 +13,7 @@ import (
 
 func TestICO(t *testing.T) {
 	for f := range totalFiguras {
-		ico := emICO(f)
+		ico := emICO(f, tamanhosDoICO...)
 		le := binary.LittleEndian
 		if le.Uint16(ico[2:]) != 1 || int(le.Uint16(ico[4:])) != len(tamanhosDoICO) {
 			t.Fatalf("figura %d: cabeçalho errado", f)

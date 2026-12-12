@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/png"
 	"math"
+	"slices"
 )
 
 // figura é o desenho do ícone. Cada uma tem contorno ou sinal próprio: a cor é sempre a da marca,
@@ -160,21 +161,21 @@ func emPNG(f figura, lado int) []byte {
 }
 
 // Icone é o desenho do programa, em .ico, para os atalhos.
-func Icone() []byte { return emICO(figuraOk) }
+func Icone() []byte { return emICO(figuraOk, append(slices.Clone(tamanhosDoICO), 64, 256)...) }
 
 // emICO junta os tamanhos num .ico com PNG dentro, aceito pelo Windows desde o Vista.
-func emICO(f figura) []byte {
+func emICO(f figura, tamanhos ...int) []byte {
 	le := binary.LittleEndian
-	n := len(tamanhosDoICO)
+	n := len(tamanhos)
 	cabeca := le.AppendUint16(nil, 0)
 	cabeca = le.AppendUint16(cabeca, 1) // tipo: ícone
 	cabeca = le.AppendUint16(cabeca, uint16(n))
 	var corpo []byte
-	for _, lado := range tamanhosDoICO {
+	for _, lado := range tamanhos {
 		p := emPNG(f, lado)
-		cabeca = append(cabeca, byte(lado), byte(lado), 0, 0)
-		cabeca = le.AppendUint16(cabeca, 1)  // planos
-		cabeca = le.AppendUint16(cabeca, 32) // bits por pixel
+		cabeca = append(cabeca, byte(lado), byte(lado), 0, 0) // 256 vira 0, como o formato pede
+		cabeca = le.AppendUint16(cabeca, 1)                   // planos
+		cabeca = le.AppendUint16(cabeca, 32)                  // bits por pixel
 		cabeca = le.AppendUint32(cabeca, uint32(len(p)))
 		cabeca = le.AppendUint32(cabeca, uint32(6+16*n+len(corpo)))
 		corpo = append(corpo, p...)

@@ -39,6 +39,8 @@ type Opcoes struct {
 	Nuvem string
 	// Versao aparece no menu. Vazia, some.
 	Versao string
+	// AbrirPainel mostra a janela do programa. Nil, o item some do menu.
+	AbrirPainel func()
 	// ArgumentosInicio vão depois do executável quando o programa inicia com o Windows.
 	ArgumentosInicio []string
 }
@@ -123,7 +125,7 @@ func novaBarra() *barraReal {
 	}
 	for i := range item(totalItens) {
 		switch i {
-		case itemPasta, itemSincronizar, itemInicio, itemSair:
+		case itemPainel, itemSincronizar, itemInicio, itemSair:
 			systray.AddSeparator()
 		}
 		switch {

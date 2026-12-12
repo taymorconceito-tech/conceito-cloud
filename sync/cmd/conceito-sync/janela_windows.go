@@ -2,68 +2,52 @@ package main
 
 import (
 	"errors"
-	"fmt"
-	"io"
-	"unsafe"
+	"os"
 
 	"golang.org/x/sys/windows"
 
 	"conceito-cloud/sync/internal/bandeja"
 )
 
-var (
-	kernel32              = windows.NewLazySystemDLL("kernel32.dll")
-	getConsoleProcessList = kernel32.NewProc("GetConsoleProcessList")
-	freeConsole           = kernel32.NewProc("FreeConsole")
-)
+const comJanelas = true
 
-// cliqueDuplo diz se a janela preta é só deste programa: foi o Windows que a abriu, no clique duplo
-// ou ao iniciar a sessão, e não a pessoa num terminal.
-func cliqueDuplo() bool {
-	var ids [2]uint32
-	n, _, _ := getConsoleProcessList.Call(uintptr(unsafe.Pointer(&ids[0])), uintptr(len(ids)))
-	return n == 1
+// noTerminal diz se a pessoa digitou o comando num terminal. O programa é gerado sem janela preta
+// própria; num terminal, escreve no dele.
+var noTerminal = ligarAoTerminal()
+
+func ligarAoTerminal() bool {
+	const doPai = ^uintptr(0) // ATTACH_PARENT_PROCESS
+	if r, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("AttachConsole").Call(doPai); r == 0 {
+		return false
+	}
+	for _, saida := range []**os.File{&os.Stdout, &os.Stderr} {
+		// Se a saída foi desviada para um arquivo, fica como está.
+		if _, err := (*saida).Stat(); err == nil {
+			continue
+		}
+		if f, err := os.OpenFile("CONOUT$", os.O_RDWR, 0); err == nil {
+			*saida = f
+		}
+	}
+	return true
 }
-
-// soltarJanela fecha a janela preta, se for só nossa. Num terminal, solta o programa dele.
-func soltarJanela() { _, _, _ = freeConsole.Call() }
 
 // falhaAoAbrir mostra o erro numa janela: aberto com o Windows, não há terminal para lê-lo.
 func falhaAoAbrir(err error) error {
 	if err == nil {
 		return nil
 	}
-	if errors.Is(err, bandeja.ErrJaRodando) && cliqueDuplo() {
-		err = errors.New("o programa já está aberto: procure o ícone ao lado do relógio")
-	}
-	if !cliqueDuplo() {
+	if noTerminal {
 		return err
 	}
-	mostrar(err.Error(), windows.MB_ICONWARNING)
-	return err
-}
-
-// mostrar devolve o botão escolhido, ou 0 se a janela não abrir.
-func mostrar(texto string, tipo uint32) int32 {
-	t, err := windows.UTF16PtrFromString(texto)
-	if err != nil {
-		return 0
+	if errors.Is(err, bandeja.ErrJaRodando) {
+		err = errors.New("o programa já está aberto: procure o ícone ao lado do relógio")
+	}
+	texto, e := windows.UTF16PtrFromString(err.Error())
+	if e != nil {
+		return err
 	}
 	titulo, _ := windows.UTF16PtrFromString("Conceito Cloud")
-	r, _ := windows.MessageBox(0, t, titulo, tipo|windows.MB_SETFOREGROUND)
-	return r
-}
-
-// perguntarNaJanela só pergunta a quem clicou: quem digitou o comando já decidiu.
-func perguntarNaJanela(texto string) bool {
-	const ok = 1 // IDOK
-	return !cliqueDuplo() || mostrar(texto, windows.MB_OKCANCEL|windows.MB_ICONQUESTION) == ok
-}
-
-func avisarNaJanela(saida io.Writer, texto string) {
-	if cliqueDuplo() {
-		mostrar(texto, windows.MB_ICONINFORMATION)
-		return
-	}
-	fmt.Fprintln(saida, texto)
+	_, _ = windows.MessageBox(0, texto, titulo, windows.MB_ICONWARNING|windows.MB_SETFOREGROUND)
+	return err
 }

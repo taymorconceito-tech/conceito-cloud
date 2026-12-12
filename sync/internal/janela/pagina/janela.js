@@ -1,0 +1,159 @@
+// Mostra o que o programa manda e devolve os cliques. Todo texto entra por textContent: nomes de
+// arquivos vêm de outras pessoas.
+const senha = location.hash.slice(1);
+const $ = (s, em = document) => em.querySelector(s);
+let estado = {};
+let confirmando = '';
+let ocupado = false;
+
+const escrever = (campo, texto) => {
+  for (const el of document.querySelectorAll(`[data-campo="${campo}"]`)) {
+    if (el.textContent !== texto) el.textContent = texto;
+    el.hidden = !texto;
+  }
+};
+
+const mostrarErro = (texto) => {
+  const p = $('section:not([hidden]) .erro');
+  if (!p) return;
+  p.textContent = texto;
+  p.hidden = !texto;
+};
+
+async function agir(acao, dados = {}, botao) {
+  if (ocupado) return;
+  ocupado = true;
+  mostrarErro('');
+  const texto = botao?.textContent;
+  if (botao) {
+    botao.disabled = true;
+    if (botao.dataset.ocupado) botao.textContent = botao.dataset.ocupado;
+  }
+  try {
+    const r = await fetch('/acao', {
+      method: 'POST',
+      headers: { 'X-Senha': senha, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acao, ...dados }),
+    });
+    const { erro } = await r.json();
+    if (erro) mostrarErro(erro[0].toUpperCase() + erro.slice(1));
+  } catch {
+    mostrarErro('O programa não respondeu. Feche esta janela e abra de novo.');
+  } finally {
+    ocupado = false;
+    if (botao) {
+      botao.disabled = false;
+      if (botao.dataset.ocupado) botao.textContent = texto;
+    }
+    desenhar();
+  }
+}
+
+function desenhar() {
+  const e = estado;
+  for (const s of document.querySelectorAll('section')) {
+    const abrir = s.id === e.tela;
+    if (abrir && s.hidden && e.tela === 'entrar') {
+      // Só ao chegar nesta tela: depois vale o que a pessoa digitou.
+      const f = $('form', s);
+      for (const campo of ['servidor', 'usuario', 'pasta']) f.elements[campo].value = e[campo];
+      s.hidden = false;
+      (f.elements.servidor.value ? f.elements.senha : f.elements.servidor).focus();
+    }
+    s.hidden = !abrir;
+  }
+  escrever('rodape', e.versao ? `Versão ${e.versao}` : '');
+  if (e.tela === 'fim') escrever('mensagem', e.mensagem);
+  if (e.tela === 'instalar' && !ocupado) {
+    escrever('tituloInstalar', e.instalada ? 'Atualizar o programa' : 'Seus arquivos da nuvem, numa pasta do Windows');
+    escrever(
+      'textoInstalar',
+      e.instalada
+        ? `Está instalada a versão ${e.instalada}. A conta e os arquivos continuam como estão.`
+        : 'O que você mudar na pasta sobe para a nuvem, e o que mudar na nuvem desce para a pasta. Não precisa de senha de administrador.',
+    );
+    $('#instalar button').textContent = e.instalada ? 'Atualizar' : 'Instalar';
+  }
+  if (e.tela !== 'painel') return;
+
+  for (const campo of ['titulo', 'detalhe', 'usuario', 'pasta']) escrever(campo, e[campo]);
+  escrever('servidor', e.servidor.replace(/^https:\/\//, ''));
+  $('#figura').dataset.atual = e.figura;
+  $('#pausar').textContent = e.pausado ? 'Retomar' : 'Pausar';
+  $('#pausar').disabled = e.exclusoes > 0;
+  $('[data-acao="sincronizar"]').disabled = e.pausado || e.exclusoes > 0 || e.figura === 'sincronizando';
+  $('#inicio').hidden = !e.temInicio;
+  if (!ocupado) $('#inicio input').checked = e.inicio;
+
+  $('#exclusoes').hidden = !e.exclusoes;
+  if (confirmando !== e.pedido) confirmando = '';
+  const itens = e.exclusoes === 1 ? '1 item' : `${e.exclusoes} itens`;
+  escrever(
+    'perguntaExclusoes',
+    confirmando
+      ? `Excluir mesmo ${itens} neste computador e na nuvem? O que for excluído fica 30 dias guardado.`
+      : `${itens} ${e.exclusoes === 1 ? 'foi excluído' : 'foram excluídos'} de uma vez. Foi de propósito? Nada muda até você escolher.`,
+  );
+  $('#excluir').textContent = confirmando ? `Sim, excluir ${itens}` : 'Excluir nos dois lados';
+
+  const avisos = e.avisos ?? [];
+  $('#avisos').hidden = !avisos.length;
+  $('#avisos summary').textContent =
+    avisos.length === 1 ? '1 item ficou de fora' : `${avisos.length} itens ficaram de fora`;
+  const lista = $('#avisos ul');
+  const chave = JSON.stringify(avisos);
+  if (lista.dataset.chave !== chave) {
+    lista.dataset.chave = chave;
+    lista.replaceChildren(
+      ...avisos.map((a) => {
+        const li = document.createElement('li');
+        const motivo = document.createElement('span');
+        motivo.textContent = a.motivo;
+        li.append(a.caminho, motivo);
+        return li;
+      }),
+    );
+  }
+}
+
+for (const b of document.querySelectorAll('[data-acao]')) {
+  b.addEventListener('click', () => void agir(b.dataset.acao, { pedido: estado.pedido }, b));
+}
+$('#pausar').addEventListener('click', (ev) =>
+  void agir(estado.pausado ? 'retomar' : 'pausar', {}, ev.currentTarget),
+);
+$('#excluir').addEventListener('click', (ev) => {
+  if (!confirmando) {
+    confirmando = estado.pedido;
+    desenhar();
+    return;
+  }
+  void agir('excluir', { pedido: confirmando }, ev.currentTarget);
+  confirmando = '';
+});
+$('#inicio input').addEventListener('change', (ev) => void agir('inicio', { ligar: ev.currentTarget.checked }));
+$('#cancelar').addEventListener('click', () => window.close());
+$('form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  void agir('entrar', Object.fromEntries(new FormData(ev.currentTarget)), $('form .principal'));
+});
+
+const ligacao = new EventSource(`/estado?senha=${encodeURIComponent(senha)}`);
+const acabou = () => {
+  ligacao.close();
+  window.close();
+  // Numa aba comum o navegador não deixa fechar: resta avisar.
+  estado = { tela: 'fim', mensagem: 'O programa terminou aqui', versao: '' };
+  desenhar();
+};
+ligacao.addEventListener('estado', (ev) => {
+  estado = JSON.parse(ev.data);
+  desenhar();
+});
+ligacao.addEventListener('fechar', acabou);
+let falhas = 0;
+ligacao.addEventListener('open', () => (falhas = 0));
+ligacao.addEventListener('error', () => {
+  // O programa pode ter sido fechado sem avisar.
+  if (++falhas >= 3) acabou();
+});

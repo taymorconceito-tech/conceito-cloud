@@ -11,7 +11,7 @@ func VersaoInstalada() string { return "" }
 func Instalar(string) error { return errors.ErrUnsupported }
 
 // Abrir só existe no Windows.
-func Abrir() error { return errors.ErrUnsupported }
+func Abrir(...string) error { return errors.ErrUnsupported }
 
 // Desinstalar só existe no Windows.
 func Desinstalar(string) error { return errors.ErrUnsupported }

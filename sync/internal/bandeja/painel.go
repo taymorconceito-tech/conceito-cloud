@@ -120,6 +120,7 @@ func (p *painel) receber(s modelo.Status) {
 func (p *painel) mostrar() {
 	v := montar(p.status, p.agora())
 	v.itens[itemInicio] = p.inicio
+	v.itens[itemPainel] = linha{visivel: p.op.AbrirPainel != nil, ativo: true, texto: "Abrir o painel"}
 	if p.op.Versao != "" {
 		v.itens[itemVersao] = linha{visivel: true, texto: "Versão " + limpar(p.op.Versao)}
 	}
@@ -145,6 +146,8 @@ func (p *painel) lerInicio() {
 
 func (p *painel) clicar(ctx context.Context, i item) {
 	switch i {
+	case itemPainel:
+		go p.op.AbrirPainel()
 	case itemPasta:
 		go func() {
 			if err := p.sis.abrir(p.op.Pasta); errors.Is(err, errSemPasta) {
