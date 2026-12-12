@@ -110,7 +110,7 @@ func (a *varredor) avisar(c modelo.Caminho, motivo string) {
 // falhou trata o que existe e não pôde ser lido. Bloqueado ou sumido é passageiro e não merece
 // aviso; o resto a pessoa precisa saber.
 func (a *varredor) falhou(c modelo.Caminho, err error) {
-	if errors.Is(err, errMudando) || errors.Is(err, fs.ErrNotExist) || bloqueado(err) {
+	if Passageiro(err) {
 		a.incerto(c)
 		return
 	}
@@ -353,3 +353,29 @@ func (a *varredor) coberto(c modelo.Caminho) bool {
 	}
 	return false
 }
+
+// Conferir lê um arquivo só, com as mesmas garantias da varredura: ou o hash é do conteúdo que
+// está lá, parado, ou há erro. caminho é absoluto.
+func Conferir(ctx context.Context, caminho string) (hash string, info fs.FileInfo, err error) {
+	info, err = os.Lstat(caminho)
+	if err != nil {
+		return "", nil, err
+	}
+	if !info.Mode().IsRegular() || recente(info) {
+		return "", nil, errMudando
+	}
+	a := &varredor{ctx: ctx, raiz: filepath.Dir(caminho)}
+	hash, err = a.hash(filepath.Base(caminho), info)
+	return hash, info, err
+}
+
+// Abrir abre para leitura sem impedir que outros programas renomeiem ou troquem o arquivo.
+func Abrir(caminho string) (*os.File, error) { return abrirParaLer(caminho) }
+
+// Passageiro diz se a falha de leitura se resolve sozinha: arquivo sumindo, mudando ou em uso.
+func Passageiro(err error) bool {
+	return errors.Is(err, errMudando) || errors.Is(err, fs.ErrNotExist) || bloqueado(err)
+}
+
+// EhPasta diz se é uma pasta comum, e não um link ou junção para outro lugar.
+func EhPasta(info fs.FileInfo) bool { return ehPasta(info) }

@@ -147,13 +147,7 @@ func (o operacoes) PorListar() (espacos []Espaco, pastas []ItemRemoto, err error
 	if err != nil {
 		return nil, nil, err
 	}
-	pastas, err = consultar(o, func(scan func(...any) error) (ItemRemoto, error) {
-		var i ItemRemoto
-		var mtime sql.NullInt64
-		err := scan(&i.ID, &i.EspacoID, &i.PaiID, &i.Nome, &i.Pasta, &i.Tamanho, &i.Etag, &mtime)
-		i.Mtime = lerMtime(mtime)
-		return i, err
-	}, "SELECT id, espaco, pai, nome, pasta, tamanho, etag, mtime FROM remotos WHERE NOT listado ORDER BY id")
+	pastas, err = consultar(o, lerRemoto, "SELECT "+colunasRemoto+" FROM remotos WHERE NOT listado ORDER BY id")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -290,4 +284,20 @@ func (o operacoes) Remotos() ([]modelo.Remoto, error) {
 	}
 	slices.SortFunc(todos, func(a, b modelo.Remoto) int { return strings.Compare(a.Caminho, b.Caminho) })
 	return todos, nil
+}
+
+// Arvore devolve os itens da nuvem como estão guardados, sem conferir se a árvore fecha. Para
+// comparar com o disco, use Remotos.
+func (o operacoes) Arvore() ([]ItemRemoto, error) {
+	return consultar(o, lerRemoto, "SELECT "+colunasRemoto+" FROM remotos ORDER BY id")
+}
+
+const colunasRemoto = "id, espaco, pai, nome, pasta, tamanho, etag, mtime"
+
+func lerRemoto(scan func(...any) error) (ItemRemoto, error) {
+	var i ItemRemoto
+	var mtime sql.NullInt64
+	err := scan(&i.ID, &i.EspacoID, &i.PaiID, &i.Nome, &i.Pasta, &i.Tamanho, &i.Etag, &mtime)
+	i.Mtime = lerMtime(mtime)
+	return i, err
 }

@@ -25,7 +25,8 @@ func (o operacoes) Base() ([]modelo.Base, error) {
 	return consultar(o, lerBase, "SELECT "+colunasBase+" FROM base ORDER BY chave")
 }
 
-func (o operacoes) itemDaBase(id string) (b modelo.Base, achou bool, err error) {
+// ItemDaBase procura pelo ID.
+func (o operacoes) ItemDaBase(id string) (b modelo.Base, achou bool, err error) {
 	itens, err := consultar(o, lerBase, "SELECT "+colunasBase+" FROM base WHERE id = ?", id)
 	if err != nil || len(itens) == 0 {
 		return b, false, err
@@ -44,7 +45,7 @@ func (o operacoes) GravarBase(b modelo.Base) error {
 		return err
 	}
 	if b.Pasta {
-		antes, achou, err := o.itemDaBase(b.ID)
+		antes, achou, err := o.ItemDaBase(b.ID)
 		if err != nil {
 			return err
 		}
@@ -84,7 +85,7 @@ func (o operacoes) MoverBase(id string, destino modelo.Caminho) error {
 		return err
 	}
 	return o.atomico(func(o operacoes) error {
-		b, achou, err := o.itemDaBase(id)
+		b, achou, err := o.ItemDaBase(id)
 		if err != nil {
 			return err
 		}

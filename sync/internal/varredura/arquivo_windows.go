@@ -14,7 +14,7 @@ import (
 // salvar por cima do arquivo enquanto o hash é calculado. Também não segue um link que tenha
 // tomado o lugar do arquivo.
 func abrirParaLer(caminho string) (*os.File, error) {
-	p, err := windows.UTF16PtrFromString(longo(caminho))
+	p, err := windows.UTF16PtrFromString(Longo(caminho))
 	if err != nil {
 		return nil, &fs.PathError{Op: "abrir", Path: caminho, Err: err}
 	}
@@ -27,9 +27,9 @@ func abrirParaLer(caminho string) (*os.File, error) {
 	return os.NewFile(uintptr(h), caminho), nil
 }
 
-// longo põe o prefixo que libera caminhos de mais de 260 caracteres. Exige caminho absoluto e
+// Longo põe o prefixo que libera caminhos de mais de 260 caracteres. Exige caminho absoluto e
 // limpo, como os de filepath.Join.
-func longo(caminho string) string {
+func Longo(caminho string) string {
 	switch {
 	case strings.HasPrefix(caminho, `\\?\`), strings.HasPrefix(caminho, `\\.\`):
 		return caminho
