@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -17,7 +18,11 @@ import (
 func abrir(t *testing.T) (*Estado, string) {
 	t.Helper()
 	// Nome com tudo o que atrapalha num endereço file:.
-	caminho := filepath.Join(t.TempDir(), "José 100% #1?a=b", "estado.db")
+	nome := "José 100% #1?a=b"
+	if runtime.GOOS == "windows" {
+		nome = "José 100% #1&a=b" // lá não existe pasta com ?
+	}
+	caminho := filepath.Join(t.TempDir(), nome, "estado.db")
 	return reabrir(t, caminho), caminho
 }
 

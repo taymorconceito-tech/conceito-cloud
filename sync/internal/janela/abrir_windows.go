@@ -11,7 +11,7 @@ import (
 
 // abrirNavegador usa o Edge, que vem com o Windows, no modo de aplicativo: uma janela só com a
 // página. Na falta dele, o Chrome; na falta dos dois, uma aba do navegador padrão.
-func abrirNavegador(endereco string) error {
+func abrirNavegador(endereco, perfil string) error {
 	for _, nome := range []string{"msedge.exe", "chrome.exe"} {
 		programa := caminhoDoPrograma(nome)
 		if programa == "" {
@@ -20,8 +20,8 @@ func abrirNavegador(endereco string) error {
 		// Perfil próprio: sem as extensões da pessoa, que poderiam ler a senha de app, e com o
 		// tamanho de janela respeitado. Não guarda nada que valha, por isso fica nos temporários.
 		c := exec.Command(programa, "--app="+endereco, "--window-size=480,740",
-			"--user-data-dir="+filepath.Join(os.TempDir(), "ConceitoCloud-janela"),
-			"--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync")
+			"--user-data-dir="+filepath.Join(os.TempDir(), "ConceitoCloud-janela-"+perfil),
+			"--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--disable-features=Translate,msEdgeTranslate")
 		if c.Start() == nil {
 			_ = c.Process.Release()
 			return nil

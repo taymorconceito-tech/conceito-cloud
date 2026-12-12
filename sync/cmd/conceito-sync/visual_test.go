@@ -18,7 +18,7 @@ func TestConectarPelaJanela(t *testing.T) {
 	s := servidorteste.Iniciar(t)
 	dir, pasta := t.TempDir(), filepath.Join(t.TempDir(), "Nuvem")
 	t.Setenv("CONCEITO_SYNC_DIR", dir)
-	tl, err := novaTela()
+	tl, err := novaTela("teste")
 	if err != nil {
 		t.Fatal(err)
 	}

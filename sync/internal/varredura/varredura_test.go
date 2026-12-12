@@ -156,7 +156,8 @@ func TestMudaDuranteOHash(t *testing.T) {
 		"some":   func(p pasta, c string) { p.certo(os.Remove(c)) },
 		"trocado por outro igual por fora": func(p pasta, c string) {
 			p.gravar("Empresa/novo.tmp", "dois")
-			p.certo(os.Rename(p.em("Empresa/novo.tmp"), c))
+			// No Windows não se renomeia por cima de um arquivo aberto.
+			p.certo(errors.Join(os.Remove(c), os.Rename(p.em("Empresa/novo.tmp"), c)))
 		},
 		"vira link": func(p pasta, c string) { p.certo(errors.Join(os.Remove(c), os.Symlink("/etc/hostname", c))) },
 	} {
@@ -355,7 +356,10 @@ func TestRaizQueSumiu(t *testing.T) {
 
 	// O disco sai no meio da varredura: fica a pasta de montagem, vazia.
 	_, err := varrer(ctx, p.raiz, eu, []string{"Empresa"}, nil, func(string) {
-		os.Rename(p.raiz, p.raiz+"-saiu")
+		if os.Rename(p.raiz, p.raiz+"-saiu") != nil {
+			// O Windows não renomeia uma pasta com arquivo aberto; sem a marca, dá no mesmo.
+			p.certo(os.Remove(p.em(nomeDaMarca)))
+		}
 		os.MkdirAll(p.em("Empresa"), 0o755)
 	})
 	quer(err, ErrRaizSumiu)

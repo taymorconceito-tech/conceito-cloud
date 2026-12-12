@@ -34,10 +34,10 @@ type tela struct {
 	j       *janela.Janela
 }
 
-func novaTela() (*tela, error) {
+func novaTela(perfil string) (*tela, error) {
 	t := &tela{}
 	t.mudar(func() janela.Estado { return janela.Estado{} }, nil)
-	j, err := janela.Nova(t.ver, t.pedir)
+	j, err := janela.Nova(perfil, t.ver, t.pedir)
 	t.j = j
 	return t, err
 }
@@ -102,8 +102,8 @@ func (t *tela) etapa(ctx context.Context, e janela.Estado, acao string, f func(c
 }
 
 // mostrarTela abre a janela e a entrega a f.
-func mostrarTela(f func(*tela) error) error {
-	t, err := novaTela()
+func mostrarTela(perfil string, f func(*tela) error) error {
+	t, err := novaTela(perfil)
 	if err != nil {
 		return err
 	}
@@ -112,7 +112,7 @@ func mostrarTela(f func(*tela) error) error {
 }
 
 func instalarNaJanela(ctx context.Context) error {
-	return mostrarTela(func(t *tela) error {
+	return mostrarTela("instalador", func(t *tela) error {
 		e := janela.Estado{Tela: janela.Instalar, Instalada: instalador.VersaoInstalada()}
 		t.mudar(func() janela.Estado { return e }, nil)
 		if err := t.j.Mostrar(); err != nil {
@@ -133,7 +133,7 @@ func instalarNaJanela(ctx context.Context) error {
 }
 
 func desinstalarNaJanela(ctx context.Context) error {
-	return mostrarTela(func(t *tela) error {
+	return mostrarTela("instalador", func(t *tela) error {
 		e := janela.Estado{Tela: janela.Remover}
 		t.mudar(func() janela.Estado { return e }, nil)
 		if err := t.j.Mostrar(); err != nil {
@@ -187,7 +187,7 @@ func conectarNaJanela(ctx context.Context) error {
 	if err := fecharPrograma(); err != nil {
 		return err
 	}
-	return mostrarTela(func(t *tela) error { return conectarEAbrir(ctx, t) })
+	return mostrarTela("conta", func(t *tela) error { return conectarEAbrir(ctx, t) })
 }
 
 // abrirNaJanela é o clique duplo no programa instalado.
@@ -199,7 +199,7 @@ func abrirNaJanela(ctx context.Context) error {
 	if bandeja.PedirPainel(dir) {
 		return nil // já está aberto, e vai mostrar o painel dele
 	}
-	return mostrarTela(func(t *tela) error {
+	return mostrarTela("programa", func(t *tela) error {
 		c, err := config.Ler(dir)
 		if err == nil {
 			_, err = cofre.Ler(c.Servidor, c.Usuario)
@@ -260,7 +260,7 @@ func conectar(ctx context.Context, dir string, p janela.Pedido) error {
 
 // abrir sincroniza com o ícone, sem mostrar a janela: é como o programa inicia com o Windows.
 func abrir(ctx context.Context) error {
-	return mostrarTela(func(t *tela) error { return sincronizarCom(ctx, t, false) })
+	return mostrarTela("programa", func(t *tela) error { return sincronizarCom(ctx, t, false) })
 }
 
 // sincronizarCom sincroniza com o ícone, até a pessoa escolher Sair. O painel abre já, se pedido, ou

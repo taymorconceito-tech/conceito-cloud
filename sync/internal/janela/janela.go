@@ -77,6 +77,8 @@ const (
 	semJanela = 4 * time.Second
 	// prazoParaAbrir cobre a primeira abertura do navegador num computador lento.
 	prazoParaAbrir = 90 * time.Second
+	// tentarDeNovo: um navegador que está fechando pode engolir o pedido de abrir outra janela.
+	tentarDeNovo = 8 * time.Second
 )
 
 type Janela struct {
@@ -99,8 +101,11 @@ type Janela struct {
 
 // Nova prepara a janela, sem mostrá-la. estado é chamada o tempo todo e precisa ser rápida. agir
 // pode demorar: a página espera e mostra o erro, se houver.
-func Nova(estado func() Estado, agir func(context.Context, Pedido) error) (*Janela, error) {
-	return nova(estado, agir, abrirNavegador)
+//
+// perfil separa o navegador de cada tipo de janela: a do instalador se fecha enquanto a do programa
+// abre, e no mesmo navegador a segunda poderia se perder.
+func Nova(perfil string, estado func() Estado, agir func(context.Context, Pedido) error) (*Janela, error) {
+	return nova(estado, agir, func(endereco string) error { return abrirNavegador(endereco, perfil) })
 }
 
 func nova(estado func() Estado, agir func(context.Context, Pedido) error, abrir func(string) error) (*Janela, error) {
@@ -129,7 +134,23 @@ func (j *Janela) Mostrar() error {
 	}
 	j.trava.Unlock()
 	// Depois do #, a senha não vai em nenhuma requisição da página.
-	return j.abrir("http://" + j.maquina + "/#" + j.senha)
+	endereco := "http://" + j.maquina + "/#" + j.senha
+	if err := j.abrir(endereco); err != nil {
+		return err
+	}
+	j.trava.Lock()
+	defer j.trava.Unlock()
+	antes := j.atual
+	time.AfterFunc(tentarDeNovo, func() {
+		j.trava.Lock()
+		chegou := j.atual != antes || j.ligadas > 0
+		j.trava.Unlock()
+		// Se as duas aparecerem, a mais nova fica e a outra se fecha.
+		if !chegou && j.ctx.Err() == nil {
+			_ = j.abrir(endereco)
+		}
+	})
+	return nil
 }
 
 // Fechada avisa quando a pessoa fecha a janela, ou quando ela não chegou a abrir.
