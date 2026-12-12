@@ -56,6 +56,12 @@ func PrepararRaiz(raiz, identidade string, espacos []string) error {
 	return ConferirRaiz(raiz, identidade, espacos)
 }
 
+// RaizDeOutraConta diz se a pasta já é de uma conta diferente desta.
+func RaizDeOutraConta(raiz, identidade string) bool {
+	marca, err := os.ReadFile(filepath.Join(raiz, nomeDaMarca))
+	return err == nil && string(marca) != identidade
+}
+
 // gravarMarca troca de uma vez: uma queda de energia não deixa uma marca pela metade.
 func gravarMarca(raiz, identidade string) error {
 	tmp, err := os.CreateTemp(raiz, nomeDaMarca+"-*.tmp")

@@ -22,6 +22,8 @@ type Servidor struct {
 	Contas []struct {
 		Usuario string `json:"usuario"`
 		Senha   string `json:"senha"`
+		// Cookie é a sessão desta conta no navegador.
+		Cookie string `json:"cookie"`
 	} `json:"contas"`
 }
 

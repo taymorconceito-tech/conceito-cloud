@@ -97,7 +97,7 @@ try {
     const entrada = await chamar('emergencia', { email: usuario, senha });
     const cookie = entrada.headers.getSetCookie()[0].split(';')[0];
     const app = await (await chamar('senhas-app', { nome: 'teste' }, cookie)).json();
-    contas.push({ usuario, senha: app.senha });
+    contas.push({ usuario, senha: app.senha, cookie });
   }
   console.log(JSON.stringify({ url, dados, banco, contas }));
 } catch (e) {

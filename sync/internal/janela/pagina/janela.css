@@ -284,3 +284,23 @@ footer {
   color: var(--suave);
   font-size: 12.5px;
 }
+#dica-google {
+  margin-top: -8px;
+  color: var(--suave);
+  font-size: 13px;
+}
+#esperando {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+#com-senha[open] {
+  padding-bottom: 14px;
+}
+#com-senha label {
+  margin-top: 12px;
+}
+#com-senha button {
+  margin-top: 14px;
+}

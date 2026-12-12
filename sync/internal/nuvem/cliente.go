@@ -84,7 +84,9 @@ func (c *Cliente) requisicao(ctx context.Context, metodo, caminho string, corpo 
 	if err != nil {
 		return nil, err
 	}
-	r.SetBasicAuth(c.usuario, c.senha)
+	if c.usuario != "" {
+		r.SetBasicAuth(c.usuario, c.senha)
+	}
 	r.Header.Set("X-Conceito-CSRF", "1")
 	r.Header.Set("User-Agent", "conceito-sync/"+Versao)
 	return r, nil

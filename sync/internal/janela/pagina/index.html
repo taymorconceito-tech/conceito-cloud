@@ -30,21 +30,30 @@
             <input name="servidor" placeholder="conceito.sua-rede.ts.net" inputmode="url" required />
           </label>
           <label>
-            E-mail
-            <input name="usuario" type="email" placeholder="voce@empresa.com" required />
-          </label>
-          <label>
-            Senha de app
-            <input name="senha" class="senha" required aria-describedby="dica-senha" />
-            <small id="dica-senha">Crie uma na nuvem, em Configurações. Não é a senha do Google.</small>
-          </label>
-          <label>
             Pasta neste computador
             <input name="pasta" required aria-describedby="dica-pasta" />
             <small id="dica-pasta">Fora do OneDrive, do Google Drive e do Dropbox.</small>
           </label>
           <p class="erro" role="alert" hidden></p>
-          <button class="principal" data-ocupado="Conectando…">Conectar</button>
+          <button class="principal" data-ocupado="Continue no navegador…">Entrar com o Google</button>
+          <p id="dica-google">O navegador abre para você escolher a conta.</p>
+          <div id="esperando" role="status" hidden>
+            <p>Escolha a conta no navegador que abriu e clique em Conectar.</p>
+            <button type="button" id="desistir">Cancelar</button>
+          </div>
+          <details id="com-senha">
+            <summary>Usar senha de app</summary>
+            <label>
+              E-mail
+              <input name="usuario" type="email" placeholder="voce@empresa.com" />
+            </label>
+            <label>
+              Senha de app
+              <input name="senha" class="senha" aria-describedby="dica-senha" />
+              <small id="dica-senha">Crie uma na nuvem, em Configurações. Não é a senha do Google.</small>
+            </label>
+            <button data-ocupado="Conectando…">Conectar com a senha</button>
+          </details>
         </form>
       </section>
 

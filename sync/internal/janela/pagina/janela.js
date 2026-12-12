@@ -58,7 +58,7 @@ function desenhar() {
       const f = $('form', s);
       for (const campo of ['servidor', 'usuario', 'pasta']) f.elements[campo].value = e[campo];
       s.hidden = false;
-      (f.elements.servidor.value ? f.elements.senha : f.elements.servidor).focus();
+      (f.elements.servidor.value ? $('.principal', f) : f.elements.servidor).focus();
     }
     s.hidden = !abrir;
   }
@@ -132,10 +132,34 @@ $('#excluir').addEventListener('click', (ev) => {
   confirmando = '';
 });
 $('#inicio input').addEventListener('change', (ev) => void agir('inicio', { ligar: ev.currentTarget.checked }));
+// Fora de agir: o pedido do Google ainda está em andamento, e termina com este.
+$('#desistir').addEventListener('click', () =>
+  void fetch('/acao', {
+    method: 'POST',
+    headers: { 'X-Senha': senha, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ acao: 'cancelar' }),
+  }).catch(() => {}),
+);
 $('#cancelar').addEventListener('click', () => window.close());
 $('form').addEventListener('submit', (ev) => {
   ev.preventDefault();
-  void agir('entrar', Object.fromEntries(new FormData(ev.currentTarget)), $('form .principal'));
+  const f = ev.currentTarget;
+  // Enter num campo aciona o primeiro botão do formulário: o que vale é onde a pessoa está.
+  const comSenha = $('#com-senha').contains(document.activeElement);
+  const dados = Object.fromEntries(new FormData(f));
+  if (comSenha) {
+    void agir('entrar', dados, $('#com-senha button'));
+    return;
+  }
+  delete dados.senha;
+  if (ocupado) return;
+  const esperar = (sim) => {
+    $('#esperando').hidden = !sim;
+    $('#dica-google').hidden = sim;
+    $('#com-senha').hidden = sim;
+  };
+  esperar(true);
+  void agir('google', dados, $('.principal', f)).finally(() => esperar(false));
 });
 
 const ligacao = new EventSource(`/estado?senha=${encodeURIComponent(senha)}`);

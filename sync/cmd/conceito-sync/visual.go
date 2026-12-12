@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -14,7 +16,9 @@ import (
 	"conceito-cloud/sync/internal/instalador"
 	"conceito-cloud/sync/internal/janela"
 	"conceito-cloud/sync/internal/modelo"
+	"conceito-cloud/sync/internal/motor"
 	"conceito-cloud/sync/internal/nuvem"
+	"conceito-cloud/sync/internal/varredura"
 )
 
 var (
@@ -29,6 +33,8 @@ type tela struct {
 	// estado e agir são trocados a cada etapa.
 	estado func() janela.Estado
 	agir   func(context.Context, janela.Pedido) error
+	// desistir interrompe a espera pelo navegador, se houver uma.
+	desistir context.CancelFunc
 	// fazendo deixa passar um pedido por vez.
 	fazendo sync.Mutex
 	j       *janela.Janela
@@ -58,6 +64,11 @@ func (t *tela) ver() janela.Estado {
 }
 
 func (t *tela) pedir(ctx context.Context, p janela.Pedido) error {
+	// Qualquer clique novo vale mais que uma espera pelo navegador, que pode ter sido abandonada.
+	t.pararEspera()
+	if p.Acao == "cancelar" {
+		return nil
+	}
 	t.fazendo.Lock()
 	defer t.fazendo.Unlock()
 	t.trava.Lock()
@@ -69,11 +80,29 @@ func (t *tela) pedir(ctx context.Context, p janela.Pedido) error {
 	return f(ctx, p)
 }
 
-// etapa mostra e até a ação dar certo (true) ou a pessoa fechar a janela (false).
-func (t *tela) etapa(ctx context.Context, e janela.Estado, acao string, f func(context.Context, janela.Pedido) error) bool {
+// esperar devolve um contexto que pararEspera encerra.
+func (t *tela) esperar(ctx context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancelar := context.WithCancel(ctx)
+	t.trava.Lock()
+	defer t.trava.Unlock()
+	t.desistir = cancelar
+	return ctx, cancelar
+}
+
+func (t *tela) pararEspera() {
+	t.trava.Lock()
+	defer t.trava.Unlock()
+	if t.desistir != nil {
+		t.desistir()
+		t.desistir = nil
+	}
+}
+
+// etapa mostra e até uma das ações dar certo (true) ou a pessoa fechar a janela (false).
+func (t *tela) etapa(ctx context.Context, e janela.Estado, f func(context.Context, janela.Pedido) error, acoes ...string) bool {
 	feito := make(chan struct{})
 	t.mudar(func() janela.Estado { return e }, func(ctx context.Context, p janela.Pedido) error {
-		if p.Acao != acao {
+		if !slices.Contains(acoes, p.Acao) {
 			return errAcao
 		}
 		if err := f(ctx, p); err != nil {
@@ -89,7 +118,8 @@ func (t *tela) etapa(ctx context.Context, e janela.Estado, acao string, f func(c
 	case <-ctx.Done():
 	case <-t.j.Fechada():
 	}
-	// Fechar a janela no meio não interrompe o que já começou.
+	// Fechar a janela no meio não interrompe o que já começou, só a espera pelo navegador.
+	t.pararEspera()
 	t.fazendo.Lock()
 	defer t.fazendo.Unlock()
 	select {
@@ -118,7 +148,7 @@ func instalarNaJanela(ctx context.Context) error {
 		if err := t.j.Mostrar(); err != nil {
 			return err
 		}
-		t.etapa(ctx, e, "instalar", func(context.Context, janela.Pedido) error {
+		t.etapa(ctx, e, func(context.Context, janela.Pedido) error {
 			if err := fecharPrograma(); err != nil {
 				return err
 			}
@@ -127,7 +157,7 @@ func instalarNaJanela(ctx context.Context) error {
 			}
 			// O programa instalado abre a janela dele, e esta se fecha.
 			return instalador.Abrir()
-		})
+		}, "instalar")
 		return nil
 	})
 }
@@ -139,7 +169,7 @@ func desinstalarNaJanela(ctx context.Context) error {
 		if err := t.j.Mostrar(); err != nil {
 			return err
 		}
-		if !t.etapa(ctx, e, "remover", func(context.Context, janela.Pedido) error { return remover() }) {
+		if !t.etapa(ctx, e, func(context.Context, janela.Pedido) error { return remover() }, "remover") {
 			return nil
 		}
 		t.mudar(func() janela.Estado {
@@ -231,9 +261,9 @@ func conectarEAbrir(ctx context.Context, t *tela) error {
 	if err := t.j.Mostrar(); err != nil {
 		return err
 	}
-	conectou := t.etapa(ctx, e, "entrar", func(ctx context.Context, p janela.Pedido) error {
-		return conectar(ctx, dir, p)
-	})
+	conectou := t.etapa(ctx, e, func(ctx context.Context, p janela.Pedido) error {
+		return t.conectar(ctx, dir, e.Pasta, p)
+	}, "google", "entrar")
 	if !conectou {
 		return nil
 	}
@@ -244,7 +274,9 @@ func conectarEAbrir(ctx context.Context, t *tela) error {
 	return sincronizarCom(ctx, t, false)
 }
 
-func conectar(ctx context.Context, dir string, p janela.Pedido) error {
+// conectar liga a conta que a pessoa escolheu no navegador ("google") ou a da senha de app digitada
+// ("entrar"). sugerida é a pasta que a janela propôs.
+func (t *tela) conectar(ctx context.Context, dir, sugerida string, p janela.Pedido) error {
 	c := config.Config{Usuario: strings.TrimSpace(p.Usuario), Pasta: p.Pasta}
 	var err error
 	if c.Servidor, err = config.NormalizarServidor(p.Servidor); err != nil {
@@ -252,10 +284,56 @@ func conectar(ctx context.Context, dir string, p janela.Pedido) error {
 	}
 	// Senha copiada da página costuma vir com espaço em volta.
 	senha := strings.TrimSpace(p.Senha)
+	if p.Acao == "google" {
+		espera, cancelar := t.esperar(ctx)
+		c.Usuario, senha, err = nuvem.EntrarPeloNavegador(espera, c.Servidor, nomeDoComputador(), abrirNavegador)
+		cancelar()
+		if err != nil {
+			return explicar(err)
+		}
+	} else if c.Usuario == "" || senha == "" {
+		return errors.New("preencha o e-mail e a senha de app")
+	}
 	if _, err := conferirConta(ctx, &c, senha); err != nil {
 		return err
 	}
+	if c.Pasta, err = pastaDaConta(p.Pasta, sugerida, c.Usuario); err != nil {
+		return err
+	}
 	return guardarConta(dir, &c, senha)
+}
+
+// abrirNavegador é trocado nos testes.
+var abrirNavegador = bandeja.Abrir
+
+func nomeDoComputador() string {
+	if n, err := os.Hostname(); err == nil && n != "" {
+		return n
+	}
+	return "Computador"
+}
+
+// pastaDaConta evita misturar contas: cada uma tem a sua pasta. Se a pessoa deixou a pasta sugerida,
+// e ela é de outra conta, acha uma; se escolheu a pasta, só avisa.
+func pastaDaConta(pedida, sugerida, usuario string) (string, error) {
+	quem := motor.Identidade(usuario)
+	pedida = strings.TrimSpace(pedida)
+	if pedida == "" || !varredura.RaizDeOutraConta(pedida, quem) {
+		return pedida, nil
+	}
+	if pedida == strings.TrimSpace(sugerida) {
+		padrao, err := config.PastaPadrao()
+		if err != nil {
+			return "", err
+		}
+		for _, p := range []string{padrao, padrao + " - " + quem} {
+			// Uma pasta que já existe só serve se for desta conta.
+			if _, err := os.Lstat(p); errors.Is(err, os.ErrNotExist) || varredura.ConferirRaiz(p, quem, nil) == nil {
+				return p, nil
+			}
+		}
+	}
+	return "", errors.New("esta pasta já é de outra conta. Escolha outra pasta para " + usuario)
 }
 
 // abrir sincroniza com o ícone, sem mostrar a janela: é como o programa inicia com o Windows.

@@ -76,7 +76,8 @@ Plano concluído: os 47 passos estão feitos. **Falta o que depende de pessoas**
 - [x] 45. Serviço `backup` (deploy/backup), `scripts/testar-restauracao.sh` e `scripts/restaurar-backup.sh`
 - [x] 46. `BACKUP_SENHA` no gerar-segredos e guia de instalação (docs/guia-de-instalacao.md)
 - [x] 47. QA com as imagens de produção, auditoria de segurança, revisão de perda de dados e README final
-- [x] 48. (extra) Instalador para Windows; falta testar num Windows de verdade
+- [x] 48. (extra) Instalador para Windows; instala, abre e remove no Windows do GitHub
+- [x] 49. (extra) Entrar com o Google no programa do Windows, com escolha da conta; falta uma pessoa testar
 
 ## Versões conferidas na instalação (2026-12-11)
 - Mudaram de versão principal desde o plano, usamos a atual: react-router 8, firebase (web) 13, vite-plugin-pwa 2.

@@ -92,7 +92,10 @@ func Novo(op Opcoes) (*Motor, error) {
 }
 
 // identidade não leva o endereço: se a nuvem mudar de nome, a pasta continua sendo desta conta.
-func (m *Motor) identidade() string { return strings.ToLower(m.op.Usuario) }
+func (m *Motor) identidade() string { return Identidade(m.op.Usuario) }
+
+// Identidade é o que marca a pasta como sendo desta conta.
+func Identidade(usuario string) string { return strings.ToLower(usuario) }
 
 func (m *Motor) anotar(s string) {
 	if m.op.Anotar != nil {
