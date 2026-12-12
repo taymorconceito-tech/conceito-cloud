@@ -8,13 +8,13 @@
 **Kanban:** https://claude.ai/artifact/6kMSXbum9GPA2XpWKj7Qwh (artifact 2e8b45a7-96cd-44bb-b6c3-af83504e6030, coleção `cards`, documentos `p01` a `p47`, campo `status`: backlog/todo/doing/review/done). Atualizar os cartões a cada etapa. Substitui o quadro antigo (905d9696-1c85-47ec-afdf-94ade13ad65b), inacessível nesta conta.
 
 ## Etapa atual
-4. Implementação (Fase 2). M4 concluído. M5 em andamento: passos 34 a 38 e 41 concluídos (a bandeja ainda não está ligada ao comando). **Próximo: passo 39** (pacote `motor`: observar a pasta, ciclo periódico e modo sem conexão).
+4. Implementação (Fase 2). M1 a M6 concluídos (passos 1 a 46). **Próximo: passo 47** (M7: QA em localhost, auditoria de segurança, revisão, README final).
 
 ### Ao retomar
 - Abrir o projeto em **uma janela só**: em 2026-12-11 duas sessões do Claude fizeram o passo 31 ao mesmo tempo e uma sobrescreveu a outra.
 - **De outro PC:** conferir com `git status -sb` se há commits locais sem `git push`; se houver, reabrir este mesmo Codespace ou pedir ao usuário o `push` antes.
-- `cd /workspaces/conceito-cloud`; se faltar `node_modules`, `npm ci`; depois `npm test` (135 testes da api, 17 da web, 6 do funil, 9 do nginx, mais os do Go). Só os do Go: `npm run test:sync`.
-- Continuar no passo 39. Mover os cartões do kanban a cada passo.
+- `cd /workspaces/conceito-cloud`; se faltar `node_modules`, `npm ci`; depois `npm test` (135 testes da api, 17 da web, mais os de `deploy/` com Docker e os do Go; leva de 5 a 10 minutos). Só os do Go: `npm run test:sync`. Só os de `deploy/`: `npm run test:deploy`.
+- Continuar no passo 47. Mover os cartões do kanban a cada passo.
 - Regras de sempre seguem valendo: commits locais, pequenos, imperativo, **sem assinatura de IA**; **não dar `git push`** sem o usuário pedir; não instalar pacote fora do plano sem perguntar; segredos nunca no Git.
 
 ## Etapas
@@ -67,7 +67,14 @@
 - [x] 36. Estado local (`sync/internal/estado`) e varredura da pasta (`sync/internal/varredura`)
 - [x] 37. Motor de decisão (`sync/internal/decisao`)
 - [x] 38. Executor (`sync/internal/execucao`) e cópia da árvore da nuvem (`sync/internal/espelho`)
-- [x] 41. Bandeja do Windows (`sync/internal/bandeja`); falta ligá-la ao motor e ao comando
+- [x] 39. Motor (`sync/internal/motor`): observação da pasta, ciclo periódico e modo sem conexão
+- [x] 40. Proteção contra exclusão em massa
+- [x] 41. Bandeja do Windows (`sync/internal/bandeja`)
+- [x] 42. Bateria de cenários com dois computadores (`sync/internal/motor`)
+- [x] 43. Programa para Windows (`scripts/gerar-sync.sh`) e guia (docs/guia-de-sincronizacao.md)
+- [x] 44. Serviço `tailscale` no compose (Serve em deploy/tailscale/serve.json); conta e aparelhos no guia de instalação
+- [x] 45. Serviço `backup` (deploy/backup), `scripts/testar-restauracao.sh` e `scripts/restaurar-backup.sh`
+- [x] 46. `BACKUP_SENHA` no gerar-segredos e guia de instalação (docs/guia-de-instalacao.md)
 
 ## Versões conferidas na instalação (2026-12-11)
 - Mudaram de versão principal desde o plano, usamos a atual: react-router 8, firebase (web) 13, vite-plugin-pwa 2.
@@ -102,6 +109,12 @@
 - Sync, decisão: 900 mil cenários aleatórios por simulador, sem perda. Mover não é editar: se um lado moveu e o outro excluiu, vale a exclusão (com lixeira).
 - Sync, executor: confere os dois lados logo antes de cada ação; o que mudou é pulado, e o ciclo seguinte decide de novo. Excluído daqui vai para a lixeira do Windows ou, se ela não aceitar (caminho longo, disco sem lixeira), fica 30 dias em `.conceito-sync-excluidos`.
 - Sync, nomes: acento separado da letra (arquivos vindos de Mac) não é sincronizado e gera aviso, porque a nuvem guarda em NFC.
+- Sync, motor: ciclo a cada 30 s na nuvem, varredura completa a cada 1 h, 2 s de espera depois de uma mudança no disco. No Windows a observação usa `ReadDirectoryChangesW` direto; o fsnotify fica só para o desenvolvimento no Linux. Se a pasta de um espaço some, qualquer exclusão pede confirmação. Log em `sincronizacao.log` (gira em 5 MB).
+- Sync, bateria: `go test ./internal/motor -rodadas N -semente S` repete uma rodada aleatória.
+- Backup: a agenda sai depois de uma falha (e 1 h de espera) para o Docker subir o contêiner outra vez; só assim um disco USB conectado depois aparece dentro dele. O repositório só é criado à mão (`iniciar`), para um disco ausente nunca virar backup no disco do servidor.
+- Restauração: serviço `restaurar` separado, porque `docker compose run -v …:rw` não anula o `:ro` do serviço. Com `extends` os perfis se somam; daí o `profiles: !override`. `deploy/compose.test.mjs` protege as duas coisas.
+- Prova em 2026-12-12 com as imagens de produção: 301 arquivos e o banco, backup, perda total (volumes e pasta), restauração com outra senha do PostgreSQL, tudo igual e a api no ar.
+- Tailscale 1.104.7 sobe sem nenhuma capacidade do kernel (modo userspace). Com `TS_SERVE_CONFIG`, a subida zera o Serve/Funnel; o `funil` religa em até 1 min se houver link. `${TS_CERT_DOMAIN}` conferido no código do containerboot.
 - Links na web (faltava no passo 30, feito junto do 33): "Criar link" no menu do item; "Links ativos" em Configurações, com cancelar.
 - O guia recomenda o rclone no Windows: a Microsoft descontinuou o WebClient (WebDAV nativo), que vem parado e tem limite de 50 MB, ajustável até cerca de 4 GB. No rclone use `vendor=owncloud`, que preserva as datas; `nextcloud` recusa o nosso endereço e `other` perde as datas. Testado com o rclone 1.76.1 real: copiar, conferir e montar (no Linux).
 - nginx: serviço `web` no compose, no host só em `127.0.0.1:8080`. Na 8443 o caminho é remontado a partir do que a expressão aceitou, e `/internal` dá 404 nas duas portas. O nginx não registra acessos (a api já registra, sem o token dos links).
@@ -115,11 +128,13 @@
 - `conceito-sync entrar` num Windows de verdade: gravação no Gerenciador de Credenciais e senha oculta na digitação (aqui só foi compilado para Windows).
 - Programa de sincronização num Windows de verdade: rodar `go test ./...` em `sync/` (sem o servidor, `-short`), lixeira, arquivo aberto no Office, caminhos com mais de 260 caracteres, OneDrive, ícone da bandeja e desligamento cancelado. Aqui tudo isso só foi compilado.
 - O guia de uso num Windows de verdade: WinFsp, rclone montado, atalho de inicialização, e a unidade nativa com o ajuste do registro.
-- Funnel real (ligar, abrir um link de fora, desligar): só com a conta do Tailscale, no passo 44. Nos testes o `tailscale` é simulado.
+- Tailscale real: entrada na rede com a chave, endereço https e Funnel (ligar, abrir um link de fora, desligar). Só com a conta de vocês; a lista está no passo 7 do guia de instalação.
+- O guia de instalação num mini PC de verdade, inclusive desconectar e reconectar o disco USB.
+- Nos testes o `tailscale` é simulado.
 - Login com o Firebase real, inclusive na PWA instalada no celular (o login por redirecionamento pode ser barrado por alguns navegadores).
 
 ## Kanban: cartões a mover
-- Nada pendente em 2026-12-11: o quadro novo já nasceu com os passos 1–30 em `done` e o 31 em `doing`; depois o 31 e o 32 foram para `done`, e depois o 33 para `done` e o 34 para `doing`. Depois 34 e 35 para `done` e o 36 para `doing`. Em 2026-12-12: 36, 37, 38 e 41 em `done`, 39 em `doing`.
+- Nada pendente em 2026-12-11: o quadro novo já nasceu com os passos 1–30 em `done` e o 31 em `doing`; depois o 31 e o 32 foram para `done`, e depois o 33 para `done` e o 34 para `doing`. Depois 34 e 35 para `done` e o 36 para `doing`. Em 2026-12-12: 36, 37, 38 a 46 em `done`, 47 em `doing`.
 
 ## Decisões
 - Não usar o Nextcloud; construir uma aplicação própria tendo Nextcloud e OpenCloud como referência.
@@ -146,6 +161,7 @@
 - Ambiente local Windows: sem Docker (não roda nesta máquina), sem Node e sem Go. Substituído pelo Codespaces (ver abaixo).
 - Python não instalado e symlinks indisponíveis (sem Modo de Desenvolvedor): os scripts bin/ do claude-stack (modo-auto, dev-auto) não rodam. O modo construção terá de ser configurado de outro jeito (settings.local.json do projeto) ou o Python instalado.
 - Firebase: projeto e app web a criar pelo usuário (antes do teste real de login).
-- Tailscale: conta e auth key a criar pelo usuário (M6).
+- Tailscale: conta e auth key a criar pelo usuário (na instalação do mini PC).
+- O backup não avisa sozinho quando falha (só `docker compose ps`). Sugestão a decidir: aviso na web para o administrador.
 - Versões de react-router, tailwind, @tanstack/react-query, pdfjs-dist, archiver, argon2 e wincred ainda não conferidas: conferir no registro antes de instalar.
 - Ambiente de desenvolvimento (2026-12-11): Docker não roda nesta máquina Windows. Desenvolvimento no GitHub Codespaces (.devcontainer com Docker-in-Docker, Node 26, Go 1.27 e Claude Code). Servidor final continua sendo o mini PC. Ao retomar no Codespace: ler este arquivo e continuar da etapa atual. As skills do claude-stack e a memória local do Claude não existem no Codespace.

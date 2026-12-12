@@ -1,0 +1,224 @@
+# Instalar a nuvem no mini PC
+
+Para quem cuida do servidor. Você vai precisar de um teclado e um monitor só no começo; depois dá para fazer tudo pelo SSH.
+
+**O que ter em mãos**
+
+- Um mini PC de 64 bits, com 8 GB de memória ou mais.
+- Um disco para os arquivos (pode ser o próprio disco do sistema, se couber).
+- Um disco USB só para o backup, de preferência com o dobro do tamanho dos arquivos.
+- Um nobreak simples. Queda de energia é o que mais estraga disco.
+- Um gerenciador de senhas, para guardar a senha do backup **fora** do servidor.
+
+## 1. Linux
+
+1. Instale o [Ubuntu Server](https://ubuntu.com/download/server) 26.04 LTS ou 24.04 LTS. Marque **Install OpenSSH server**. **Não** instale o Docker oferecido pelo instalador (snap).
+2. Na BIOS, ligue a opção de voltar sozinho depois de faltar energia. O nome varia: "Restore on AC Power Loss", "After Power Failure".
+
+## 2. Docker
+
+Comandos da [página oficial](https://docs.docker.com/engine/install/ubuntu/):
+
+```bash
+sudo apt update
+sudo apt install ca-certificates curl git
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt update
+sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo usermod -aG docker $USER
+```
+
+Saia e entre de novo no terminal. Confira com `docker run --rm hello-world`.
+
+## 3. Discos
+
+Veja os discos e descubra qual é qual pelo tamanho:
+
+```bash
+lsblk -o NAME,SIZE,MODEL,FSTYPE,MOUNTPOINT
+```
+
+**Cuidado: formatar apaga tudo o que há no disco.** Nos comandos abaixo, `sdX` é o disco USB. Troque pelo nome certo e confira duas vezes.
+
+```bash
+sudo mkfs.ext4 -L backup /dev/sdX
+sudo mkdir -p /mnt/backup
+echo 'LABEL=backup /mnt/backup ext4 defaults,nofail,x-systemd.before=docker.service 0 2' | sudo tee -a /etc/fstab
+```
+
+Se os arquivos também ficarem num disco separado, repita com `-L dados`, `/mnt/dados` e a linha correspondente no `fstab`. Depois:
+
+```bash
+sudo systemctl daemon-reload
+sudo mount -a
+findmnt /mnt/backup          # tem de aparecer o disco; se não aparecer nada, não siga
+sudo mkdir -p /mnt/dados/conceito
+sudo chown 1000:1000 /mnt/dados/conceito
+```
+
+## 4. Tailscale: a conta
+
+1. Crie a conta em [tailscale.com](https://tailscale.com), entrando com o Google.
+2. No painel, em [**DNS**](https://console.tailscale.com/admin/dns):
+   - se quiser um endereço mais fácil de lembrar, clique em **Rename tailnet** e escolha um dos nomes sorteados. Faça isso **agora**: trocar depois muda o endereço da nuvem;
+   - confira se o **MagicDNS** está ligado;
+   - em **HTTPS Certificates**, clique em **Enable HTTPS**. O painel avisa que o nome do servidor fica num registro público de certificados. Só o nome é público, não o acesso.
+3. Em [**Keys**](https://console.tailscale.com/admin/settings/keys), clique em **Generate auth key**. Não marque **Ephemeral** nem a opção de reutilizar. Copie a chave (`tskey-auth-…`).
+4. Para os links temporários: em [**Access controls**](https://console.tailscale.com/admin/acls), abra a seção **Funnel** e clique em **Add Funnel to policy**. Isso só permite: a nuvem liga o Funnel quando existe um link ativo e o desliga depois.
+5. Para o sócio: em [**Users**](https://console.tailscale.com/admin/users), **Invite external users**.
+
+O endereço da nuvem será `https://conceito.<sua-rede>.ts.net`. O `<sua-rede>` aparece na página **DNS**.
+
+## 5. Firebase: o login com o Google
+
+1. No [console do Firebase](https://console.firebase.google.com), crie um projeto. Não precisa do Google Analytics.
+2. Em **Authentication**, **Sign-in method**, ative o **Google**.
+3. Em **Authentication**, **Settings**, **Authorized domains**, adicione `conceito.<sua-rede>.ts.net`.
+4. Em **Project settings**, **Your apps**, registre um app **Web**. Dele saem quatro valores: `apiKey`, `authDomain`, `projectId` e `appId`.
+
+Sem o Firebase a nuvem sobe, mas só o [acesso de emergência](#8-acesso-de-emergência) funciona.
+
+## 6. A nuvem
+
+```bash
+git clone <endereço do repositório> ~/conceito-cloud
+cd ~/conceito-cloud
+bash scripts/gerar-segredos.sh
+grep BACKUP_SENHA .env
+```
+
+**Anote agora a senha do backup no gerenciador de senhas.** Se o mini PC quebrar ou for roubado, é ela que abre o backup. Sem ela, os arquivos estão perdidos.
+
+Edite o `.env` com `nano .env`:
+
+| Linha | Valor |
+|---|---|
+| `COMPOSE_FILE`, `COMPOSE_PROFILES` | tire o `#` da frente das duas |
+| `DATA_DIR` | `/mnt/dados/conceito` |
+| `BACKUP_DIR` | `/mnt/backup` |
+| `TS_AUTHKEY` | a chave do passo 4 |
+| `VITE_FIREBASE_*` | os quatro valores do passo 5 |
+| `LINKS_URL` | `https://conceito.<sua-rede>.ts.net:8443` |
+
+Crie o repositório do backup (só desta vez) e suba tudo. A primeira vez demora alguns minutos:
+
+```bash
+docker compose build
+docker compose run --rm backup iniciar
+docker compose up -d
+docker compose ps
+```
+
+Todos devem ficar `healthy`, menos o `funil`, que não tem essa marca. O `backup` fica em `starting` até terminar a primeira cópia.
+
+Autorize as pessoas. Só estes e-mails entram:
+
+```bash
+bash scripts/criar-usuario.sh voce@exemplo.com "Seu Nome" --admin
+bash scripts/criar-usuario.sh socio@exemplo.com "Nome do Sócio"
+```
+
+**Por último, no painel do Tailscale:**
+
+1. Em [**Machines**](https://console.tailscale.com/admin/machines), abra o menu do `conceito` e clique em **Disable key expiry**. **Não pule:** sem isso, o servidor sai da rede sozinho depois de 180 dias.
+2. No `.env`, apague o valor de `TS_AUTHKEY`. Ele já foi usado.
+
+## 7. Conferir
+
+- [ ] No celular, **fora do Wi-Fi** e com o Tailscale ligado, a nuvem abre e o login com o Google funciona.
+- [ ] Com o Tailscale **desligado**, ela não abre.
+- [ ] Um [link temporário](guia-de-uso.md#mandar-um-arquivo-para-alguém-de-fora) abre num aparelho sem Tailscale. Depois de cancelado, em até 1 minuto o endereço para de responder.
+- [ ] `docker compose exec backup backup estado` mostra o backup feito.
+- [ ] `bash scripts/testar-restauracao.sh` diz "a restauração funciona".
+- [ ] Desligue o mini PC da tomada e ligue de novo: tudo volta sozinho.
+- [ ] A senha do backup está no gerenciador de senhas.
+
+Para cada pessoa, o próximo passo é o [guia de uso](guia-de-uso.md).
+
+## 8. Acesso de emergência
+
+Para entrar se o Google ou o Firebase estiverem fora do ar. Vem desligado.
+
+```bash
+bash scripts/senha-emergencia.sh
+```
+
+Cole no `.env` a linha que ele mostrar e rode `docker compose up -d`.
+
+## Backup
+
+Roda sozinho todo dia às 3h: banco, arquivos e `.env`, cifrados. Guarda 7 cópias diárias, 4 semanais e 12 mensais. Toda semana confere o disco e todo mês prova que a restauração funciona. Se o mini PC estava desligado na hora, faz ao ligar.
+
+**Olhe uma vez por mês.** A nuvem não manda aviso se o backup falhar:
+
+```bash
+cd ~/conceito-cloud
+docker compose ps backup                     # "unhealthy" = há problema
+docker compose exec backup backup estado     # quando foi o último
+docker compose logs --tail 30 backup         # o motivo
+```
+
+| O que aparece | O que fazer |
+|---|---|
+| "não achei o repositório" | O disco USB está desconectado. Conecte, rode `sudo mount -a` e depois `docker compose restart backup` |
+| "o repositório tem defeito" | Troque o disco USB, formate como no passo 3 e rode `docker compose run --rm backup iniciar` |
+| "não é a pasta da nuvem" | O disco de dados está desmontado. Rode `sudo mount -a` e depois `docker compose up -d --force-recreate` |
+
+**O limite deste backup:** o disco USB fica ao lado do mini PC. Incêndio ou roubo leva os dois. Se puder, tenha um segundo disco, troque os dois de vez em quando e guarde um em outro lugar.
+
+### Recuperar tudo num computador novo
+
+1. Faça os passos 1, 2 e 3, **sem formatar o disco de backup**: só conecte e monte. A pasta dos arquivos precisa estar vazia.
+2. No painel do Tailscale, em **Machines**, remova o servidor antigo, para o novo ficar com o mesmo nome. Gere outra chave (passo 4, item 3).
+3. Baixe o projeto e rode `bash scripts/gerar-segredos.sh`. No `.env`, troque a `BACKUP_SENHA` pela que você anotou e preencha `COMPOSE_FILE`, `COMPOSE_PROFILES`, `DATA_DIR`, `BACKUP_DIR` e `TS_AUTHKEY`.
+4. Os outros valores estão no `.env` antigo, que também vem no backup. Este comando o mostra:
+
+   ```bash
+   docker compose run --rm --no-deps backup mostrar-env
+   ```
+
+5. Restaure e suba:
+
+   ```bash
+   bash scripts/restaurar-backup.sh
+   docker compose up -d --build
+   ```
+
+6. Desligue de novo a expiração da chave no painel (**Disable key expiry**).
+
+Para recuperar só um arquivo, não é preciso nada disto: use a **Lixeira** ou as **Versões** na própria nuvem.
+
+## Atualizar
+
+```bash
+cd ~/conceito-cloud
+docker compose exec backup backup agora
+git pull
+docker compose pull --ignore-buildable
+docker compose up -d --build
+docker image prune -f
+```
+
+O Linux se atualiza sozinho nas correções de segurança. Reinicie de vez em quando, com `sudo reboot`.
+
+## Se algo não funcionar
+
+| O que acontece | O que fazer |
+|---|---|
+| O endereço não abre em nenhum aparelho | `docker compose ps` e `docker compose logs --tail 50 tailscale` |
+| O `tailscale` reinicia sem parar | A chave está vazia, errada ou vencida. Gere outra, ponha no `.env` e rode `docker compose up -d` |
+| O servidor entrou na rede, mas o endereço dá erro de certificado ou não responde | Falta o **Enable HTTPS** do passo 4 |
+| O login do Google abre e falha | Falta o endereço em **Authorized domains** (passo 5), ou os valores `VITE_FIREBASE_*` mudaram e falta `docker compose up -d --build` |
+| O link temporário não abre de fora | `docker compose logs --tail 20 funil`. Se disser que não conseguiu ligar, falta o passo 4, item 4 |
+| A `api` não sobe e fala em disco desmontado | `sudo mount -a` e depois `docker compose up -d --force-recreate api` |
+| Nada abre, mas você está no próprio mini PC | `curl -I http://127.0.0.1:8080` mostra se a nuvem responde sem o Tailscale |
