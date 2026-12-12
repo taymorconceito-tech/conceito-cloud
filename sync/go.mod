@@ -5,6 +5,7 @@ go 1.27
 require (
 	fyne.io/systray v1.12.2
 	github.com/danieljoos/wincred v1.2.3
+	github.com/fsnotify/fsnotify v1.10.1
 	golang.org/x/sys v0.51.0
 	modernc.org/sqlite v1.64.0
 )

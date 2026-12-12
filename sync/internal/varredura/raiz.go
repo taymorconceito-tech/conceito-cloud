@@ -14,6 +14,8 @@ var (
 	// ErrRaizSumiu: a pasta sincronizada não existe, perdeu a marca ou tem a de outra conta. É o
 	// que se vê com o disco desmontado ou a pasta trocada: nunca significa "tudo excluído".
 	ErrRaizSumiu = errors.New("a pasta sincronizada não está no lugar")
+	// ErrRaizAlheia acompanha ErrRaizSumiu quando a marca é de outra conta.
+	ErrRaizAlheia = errors.New("a pasta é de outra conta")
 	// ErrEspacoSumiu: falta a pasta de um espaço. Também não é exclusão em massa.
 	ErrEspacoSumiu = errors.New("a pasta do espaço não está no lugar")
 )
@@ -44,7 +46,7 @@ func PrepararRaiz(raiz, identidade string, espacos []string) error {
 	case err != nil:
 		return err
 	case string(marca) != identidade:
-		return fmt.Errorf("%w: %s já é de outra conta", ErrRaizSumiu, raiz)
+		return fmt.Errorf("%w: %w: %s", ErrRaizSumiu, ErrRaizAlheia, raiz)
 	}
 	for _, e := range espacos {
 		if err := os.Mkdir(filepath.Join(raiz, e), 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
@@ -76,7 +78,7 @@ func ConferirRaiz(raiz, identidade string, espacos []string) error {
 		return fmt.Errorf("%w: %w", ErrRaizSumiu, err)
 	}
 	if identidade == "" || string(marca) != identidade {
-		return fmt.Errorf("%w: %s é de outra conta", ErrRaizSumiu, raiz)
+		return fmt.Errorf("%w: %w: %s", ErrRaizSumiu, ErrRaizAlheia, raiz)
 	}
 	for _, e := range espacos {
 		info, err := os.Lstat(filepath.Join(raiz, e))
