@@ -33,6 +33,22 @@ func hashDeFora(t *testing.T, caminho string) (string, error) {
 	return strings.TrimSpace(strings.Split(string(b), "\n")[1]), nil
 }
 
+// hashDaqui lê com o arquivo já aberto para gravação por Liberar.
+func hashDaqui(caminho string) func() (string, error) {
+	return func() (string, error) {
+		c, _ := windows.UTF16PtrFromString(caminho)
+		h, err := windows.CreateFile(c, windows.GENERIC_READ, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil,
+			windows.OPEN_EXISTING, windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+		if err != nil {
+			return "", err
+		}
+		f := os.NewFile(uintptr(h), caminho)
+		defer f.Close()
+		b, err := io.ReadAll(f)
+		return somar(b), err
+	}
+}
+
 func fora(t *testing.T, caminho string) bool {
 	t.Helper()
 	i, err := os.Lstat(caminho)
@@ -46,6 +62,8 @@ func fora(t *testing.T, caminho string) bool {
 }
 
 func TestSobDemanda(t *testing.T) {
+	depurar = t.Logf
+	t.Cleanup(func() { depurar = func(string, ...any) {} })
 	raiz := filepath.Join(t.TempDir(), "Nuvem é")
 	if err := os.MkdirAll(filepath.Join(raiz, "Empresa"), 0o755); err != nil {
 		t.Fatal(err)
@@ -109,7 +127,7 @@ func TestSobDemanda(t *testing.T) {
 			t.Errorf("%s: %d pedidos", id, pedidos)
 		}
 		// Libera, e baixa de novo ao abrir.
-		if err := p.Liberar(caminho, Arquivo{ID: id, Etag: somar(c)}, func() (string, error) { return hashDeFora(t, caminho) }); err != nil {
+		if err := p.Liberar(caminho, Arquivo{ID: id, Etag: somar(c)}, hashDaqui(caminho)); err != nil {
 			t.Fatal(err)
 		}
 		if i, _ := os.Lstat(caminho); !fora(t, caminho) || !i.ModTime().Equal(quando) {
@@ -142,7 +160,7 @@ func TestSobDemanda(t *testing.T) {
 	if err := p.Liberar(comum, Arquivo{ID: "comum", Etag: somar([]byte("outro"))}, func() (string, error) { return somar(conteudos["comum"]), nil }); err == nil || fora(t, comum) {
 		t.Error("liberou um arquivo diferente do da nuvem")
 	}
-	if err := p.Liberar(comum, Arquivo{ID: "comum", Etag: somar(conteudos["comum"])}, func() (string, error) { return hashDeFora(t, comum) }); err != nil || !fora(t, comum) {
+	if err := p.Liberar(comum, Arquivo{ID: "comum", Etag: somar(conteudos["comum"])}, hashDaqui(comum)); err != nil || !fora(t, comum) {
 		t.Fatalf("liberar o comum: %v", err)
 	}
 	if b, err := exec.Command("cmd", "/c", "echo mais>>"+comum).CombinedOutput(); err != nil {

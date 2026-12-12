@@ -204,10 +204,22 @@ func (p *Pasta) Liberar(caminho string, a Arquivo, hash func() (string, error)) 
 	return nil
 }
 
+// Para o Go, um marcador exposto não é um arquivo comum. Disfarçado, é: continua a ter o atributo de
+// "conteúdo ausente", que é só o que interessa.
+func init() {
+	const disfarcado = 1 // PHCM_DISGUISE_PLACEHOLDER
+	if f := windows.NewLazySystemDLL("ntdll.dll").NewProc("RtlSetProcessPlaceholderCompatibilityMode"); f.Find() == nil {
+		_, _, _ = f.Call(disfarcado)
+	}
+}
+
+var depurar = func(string, ...any) {} // só nos testes
+
 func lerMarcador(h windows.Handle) (infoDoMarcador, bool) {
 	var m infoDoMarcador
 	var n uint32
 	err := cf(cfGetPlaceholderInfo, uintptr(h), infoPadrao, uintptr(unsafe.Pointer(&m)), unsafe.Sizeof(m), uintptr(unsafe.Pointer(&n)))
+	depurar("marcador: %v, modificado %d, em dia %d, identidade %d", err, m.modificado, m.emDia, m.tamIdentidade)
 	return m, err == nil && m.tamIdentidade <= maiorIdentidade
 }
 
