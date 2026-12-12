@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react';
 import { Navigate, NavLink, Outlet, useNavigate, useSearchParams } from 'react-router';
-import { useAuth } from './acesso/AuthContext';
+import { useAuth, useUsuario } from './acesso/AuthContext';
 import { useEspacos } from './arquivos/consultas';
 import { PainelDeEnvios } from './arquivos/PainelDeEnvios';
 import { mensagemDe } from './comum/api';
@@ -12,6 +12,7 @@ const aba = ({ isActive }: { isActive: boolean }) =>
 
 export function Casca() {
   const { sair } = useAuth();
+  const usuario = useUsuario();
   const espacos = useEspacos();
   const ir = useNavigate();
   const [parametros] = useSearchParams();
@@ -39,9 +40,17 @@ export function Casca() {
             placeholder="Buscar pelo nome"
           />
         </form>
-        <button className="text-suave ml-auto min-h-11 text-sm" onClick={() => void sair()}>
-          Sair
-        </button>
+        <div className="ml-auto flex min-w-0 items-center gap-3">
+          <span
+            className="text-suave hidden max-w-52 truncate text-sm sm:block"
+            title={usuario.email}
+          >
+            {usuario.email}
+          </span>
+          <button className="botao" onClick={() => void sair()}>
+            Trocar conta ou sair
+          </button>
+        </div>
       </header>
       <nav
         aria-label="Seções"
