@@ -8,13 +8,13 @@
 **Kanban:** https://claude.ai/artifact/6kMSXbum9GPA2XpWKj7Qwh (artifact 2e8b45a7-96cd-44bb-b6c3-af83504e6030, coleção `cards`, documentos `p01` a `p47`, campo `status`: backlog/todo/doing/review/done). Atualizar os cartões a cada etapa. Substitui o quadro antigo (905d9696-1c85-47ec-afdf-94ade13ad65b), inacessível nesta conta.
 
 ## Etapa atual
-4. Implementação (Fase 2). M1 a M6 concluídos (passos 1 a 46). **Próximo: passo 47** (M7: QA em localhost, auditoria de segurança, revisão, README final).
+Plano concluído: os 47 passos estão feitos. **Falta o que depende de pessoas**: a lista está em "A conferir por uma pessoa", e o caminho é o [guia de instalação](../guia-de-instalacao.md).
 
 ### Ao retomar
 - Abrir o projeto em **uma janela só**: em 2026-12-11 duas sessões do Claude fizeram o passo 31 ao mesmo tempo e uma sobrescreveu a outra.
 - **De outro PC:** conferir com `git status -sb` se há commits locais sem `git push`; se houver, reabrir este mesmo Codespace ou pedir ao usuário o `push` antes.
-- `cd /workspaces/conceito-cloud`; se faltar `node_modules`, `npm ci`; depois `npm test` (135 testes da api, 17 da web, mais os de `deploy/` com Docker e os do Go; leva de 5 a 10 minutos). Só os do Go: `npm run test:sync`. Só os de `deploy/`: `npm run test:deploy`.
-- Continuar no passo 47. Mover os cartões do kanban a cada passo.
+- `cd /workspaces/conceito-cloud`; se faltar `node_modules`, `npm ci`; depois `npm test` (141 testes da api, 17 da web, mais os de `deploy/` com Docker e os do Go; leva de 5 a 10 minutos). Só os do Go: `npm run test:sync`. Só os de `deploy/`: `npm run test:deploy`.
+- Não há passo pendente no plano. Mover os cartões do kanban a cada passo.
 - Regras de sempre seguem valendo: commits locais, pequenos, imperativo, **sem assinatura de IA**; **não dar `git push`** sem o usuário pedir; não instalar pacote fora do plano sem perguntar; segredos nunca no Git.
 
 ## Etapas
@@ -22,11 +22,11 @@
 - [x] 1. Design doc (aprovado 2026-12-11; atualizado com Tailscale e links temporários)
 - [x] 2. Decisões de arquitetura (ADRs 0001–0009 + arquitetura.md; 0005–0009 aceitos via "segue com as recomendações")
 - [x] 3. Plano (docs/claude-stack/plano-2026-12-11-conceito-cloud.md, aprovado pela mensagem de CONTINUAR.md)
-- [ ] 4. Implementação
-- [ ] 5. QA
-- [ ] 6. Segurança
-- [ ] 7. Revisão
-- [ ] 8. Entrega
+- [x] 4. Implementação
+- [x] 5. QA
+- [x] 6. Segurança
+- [x] 7. Revisão
+- [x] 8. Entrega (falta a instalação real)
 
 ## Passos do plano
 - [x] 1. Esqueleto do monorepo
@@ -75,6 +75,7 @@
 - [x] 44. Serviço `tailscale` no compose (Serve em deploy/tailscale/serve.json); conta e aparelhos no guia de instalação
 - [x] 45. Serviço `backup` (deploy/backup), `scripts/testar-restauracao.sh` e `scripts/restaurar-backup.sh`
 - [x] 46. `BACKUP_SENHA` no gerar-segredos e guia de instalação (docs/guia-de-instalacao.md)
+- [x] 47. QA com as imagens de produção, auditoria de segurança, revisão de perda de dados e README final
 
 ## Versões conferidas na instalação (2026-12-11)
 - Mudaram de versão principal desde o plano, usamos a atual: react-router 8, firebase (web) 13, vite-plugin-pwa 2.
@@ -115,6 +116,10 @@
 - Restauração: serviço `restaurar` separado, porque `docker compose run -v …:rw` não anula o `:ro` do serviço. Com `extends` os perfis se somam; daí o `profiles: !override`. `deploy/compose.test.mjs` protege as duas coisas.
 - Prova em 2026-12-12 com as imagens de produção: 301 arquivos e o banco, backup, perda total (volumes e pasta), restauração com outra senha do PostgreSQL, tudo igual e a api no ar.
 - Tailscale 1.104.7 sobe sem nenhuma capacidade do kernel (modo userspace). Com `TS_SERVE_CONFIG`, a subida zera o Serve/Funnel; o `funil` religa em até 1 min se houver link. `${TS_CERT_DOMAIN}` conferido no código do containerboot.
+- Revisão de perda de dados (2026-12-12): depois de restaurar o servidor, os PCs trocavam as edições novas pelas do backup. Agora a tabela `nuvem` guarda uma geração, que a restauração troca; `/changes` a devolve, e o programa, ao ver outra, esquece a base e compara tudo. Restaurar o banco por fora do `restaurar-backup.sh` exige trocar a geração à mão.
+- Outras correções da revisão: excluídos no PC não usam mais a Lixeira do Windows; o arquivo é relido antes de ser substituído; versão que sobrou de uma queda não é mais apagada; confirmação do banco sem resposta consulta `pg_xact_status`; estado local em `%LocalAppData%`.
+- Auditoria de segurança (2026-12-12): nenhum acesso indevido a arquivos. Corrigidos: limites na porta 8443, lixeira que acompanhava a pasta movida entre espaços, bloqueio de senha por terceiros, HEAD de pasta, XML grande, `<id>.json` do tus, envio sem tamanho declarado, rede do banco separada, log com limite, comando para desativar usuário.
+- Riscos aceitos: ao mover do Pessoal para a Empresa as versões vão junto (há aviso na web e no guia); o limite de exclusões vale por ciclo, então exclusões lentas não perguntam (ficam 30 dias guardadas); duas contas do Windows na mesma pasta não são impedidas.
 - Links na web (faltava no passo 30, feito junto do 33): "Criar link" no menu do item; "Links ativos" em Configurações, com cancelar.
 - O guia recomenda o rclone no Windows: a Microsoft descontinuou o WebClient (WebDAV nativo), que vem parado e tem limite de 50 MB, ajustável até cerca de 4 GB. No rclone use `vendor=owncloud`, que preserva as datas; `nextcloud` recusa o nosso endereço e `other` perde as datas. Testado com o rclone 1.76.1 real: copiar, conferir e montar (no Linux).
 - nginx: serviço `web` no compose, no host só em `127.0.0.1:8080`. Na 8443 o caminho é remontado a partir do que a expressão aceitou, e `/internal` dá 404 nas duas portas. O nginx não registra acessos (a api já registra, sem o token dos links).
@@ -124,9 +129,9 @@
 - `archiver` 8 adicionado ao plano (download de pasta em zip, no servidor e nos links). `overrides` na raiz fixa `minimatch ^11` (vinha de `readdir-glob` do archiver). `npm audit`: 0 em produção.
 
 ## A conferir por uma pessoa
-- A aparência da interface (computador, celular, claro e escuro): não há navegador neste ambiente. As cores são uma proposta; trocam-se em `apps/web/src/estilo.css`, e o ícone em `apps/web/public`.
+- A aparência da interface: conferida no Chrome sem tela (computador, celular, claro e escuro), mas não num aparelho. As cores são uma proposta; trocam-se em `apps/web/src/estilo.css`, e o ícone em `apps/web/public`.
 - `conceito-sync entrar` num Windows de verdade: gravação no Gerenciador de Credenciais e senha oculta na digitação (aqui só foi compilado para Windows).
-- Programa de sincronização num Windows de verdade: rodar `go test ./...` em `sync/` (sem o servidor, `-short`), lixeira, arquivo aberto no Office, caminhos com mais de 260 caracteres, OneDrive, ícone da bandeja e desligamento cancelado. Aqui tudo isso só foi compilado.
+- Programa de sincronização num Windows de verdade: rodar `go test ./...` em `sync/` (sem o servidor, `-short`), arquivo aberto no Office, arquivo somente leitura, caminhos com mais de 260 caracteres, OneDrive, ícone da bandeja e desligamento cancelado. Aqui tudo isso só foi compilado.
 - O guia de uso num Windows de verdade: WinFsp, rclone montado, atalho de inicialização, e a unidade nativa com o ajuste do registro.
 - Tailscale real: entrada na rede com a chave, endereço https e Funnel (ligar, abrir um link de fora, desligar). Só com a conta de vocês; a lista está no passo 7 do guia de instalação.
 - O guia de instalação num mini PC de verdade, inclusive desconectar e reconectar o disco USB.
@@ -134,7 +139,7 @@
 - Login com o Firebase real, inclusive na PWA instalada no celular (o login por redirecionamento pode ser barrado por alguns navegadores).
 
 ## Kanban: cartões a mover
-- Nada pendente em 2026-12-11: o quadro novo já nasceu com os passos 1–30 em `done` e o 31 em `doing`; depois o 31 e o 32 foram para `done`, e depois o 33 para `done` e o 34 para `doing`. Depois 34 e 35 para `done` e o 36 para `doing`. Em 2026-12-12: 36, 37, 38 a 46 em `done`, 47 em `doing`.
+- Nada pendente em 2026-12-11: o quadro novo já nasceu com os passos 1–30 em `done` e o 31 em `doing`; depois o 31 e o 32 foram para `done`, e depois o 33 para `done` e o 34 para `doing`. Depois 34 e 35 para `done` e o 36 para `doing`. Em 2026-12-12: 36, 37, 38 a 46 em `done`, 47 em `done`.
 
 ## Decisões
 - Não usar o Nextcloud; construir uma aplicação própria tendo Nextcloud e OpenCloud como referência.
