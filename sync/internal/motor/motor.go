@@ -74,8 +74,10 @@ type Motor struct {
 	espacos   []estado.Espaco
 	avisos    []modelo.Aviso
 	aprovadas map[string]bool
-	teimosos  map[string]int // ciclos seguidos em que cada caminho ficou para depois
-	falhas    int
+	// sumiu: a pasta de um espaço desapareceu há pouco. Se voltar vazia, qualquer exclusão é suspeita.
+	sumiu    bool
+	teimosos map[string]int // ciclos seguidos em que cada caminho ficou para depois
+	falhas   int
 }
 
 var _ modelo.Motor = (*Motor)(nil)
@@ -410,6 +412,7 @@ func (m *Motor) ciclo(ctx context.Context, varrer bool) error {
 	}
 	nomes, err := m.preparar(espacos, base)
 	if err != nil {
+		m.sumiu = m.sumiu || errors.Is(err, varredura.ErrEspacoSumiu)
 		return err
 	}
 	quando := time.Now()
@@ -442,7 +445,7 @@ func (m *Motor) ciclo(ctx context.Context, varrer bool) error {
 	if err != nil {
 		return err
 	}
-	m.aprovadas = nil
+	m.aprovadas, m.sumiu = nil, false
 	m.varrido, m.espacos = quando, espacos
 	return m.contarAvisos(v, plano, r, nomes, base)
 }
@@ -514,7 +517,7 @@ func (m *Motor) conferirExclusoes(plano *modelo.Plano, base []modelo.Base, v mod
 		}
 	}
 	n, demais := decisao.Exclusoes(*plano, arquivos)
-	if !demais {
+	if !demais && !(m.sumiu && n > 0) {
 		return false, nil
 	}
 	ids, novas := map[string]bool{}, false

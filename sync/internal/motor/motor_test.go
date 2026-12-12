@@ -288,6 +288,15 @@ func TestPastaQueSome(t *testing.T) {
 	a.ateEstar(modelo.ComErro)
 	time.Sleep(700 * time.Millisecond)
 	b.ateTer("Empresa/x=2")
+	certo(t, os.Mkdir(a.abs("Empresa"), 0o755)) // vazia: pergunta mesmo sendo um arquivo só
+	if st := a.ateEstar(modelo.AguardandoConfirmacao); st.Exclusoes != 1 {
+		t.Errorf("%+v", st)
+	}
+	a.ResolverExclusoes(false)
+	a.ateTer("Empresa/x=2")
+	a.ateEstar(modelo.Sincronizado)
+	certo(t, os.Remove(a.abs("Empresa/x"))) // e depois volta ao normal
+	b.ateTer()
 }
 
 func TestPausar(t *testing.T) {

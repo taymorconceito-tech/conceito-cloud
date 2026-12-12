@@ -54,8 +54,14 @@ func observar(ctx context.Context, raiz string, comecou, mudou func()) error {
 				mudou()
 				return errors.New("a pasta saiu do lugar")
 			}
-			if e.Has(fsnotify.Create) {
-				if err := juntar(e.Name); err != nil {
+			novo := e.Name
+			if e.Has(fsnotify.Rename) {
+				// A biblioteca esquece a pasta renomeada depois de avisar da criação com o nome novo, e leva
+				// junto a observação que tínhamos acabado de pôr. Este é o último evento: refaz tudo.
+				novo = raiz
+			}
+			if e.Has(fsnotify.Create | fsnotify.Rename) {
+				if err := juntar(novo); err != nil {
 					return err
 				}
 			}
