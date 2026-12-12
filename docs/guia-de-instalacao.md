@@ -128,6 +128,12 @@ bash scripts/criar-usuario.sh voce@exemplo.com "Seu Nome" --admin
 bash scripts/criar-usuario.sh socio@exemplo.com "Nome do Sócio"
 ```
 
+Para cortar o acesso de alguém na hora, em todos os aparelhos (os arquivos ficam):
+
+```bash
+bash scripts/criar-usuario.sh --desativar socio@exemplo.com
+```
+
 **Por último, no painel do Tailscale:**
 
 1. Em [**Machines**](https://console.tailscale.com/admin/machines), abra o menu do `conceito` e clique em **Disable key expiry**. **Não pule:** sem isso, o servidor sai da rede sozinho depois de 180 dias.

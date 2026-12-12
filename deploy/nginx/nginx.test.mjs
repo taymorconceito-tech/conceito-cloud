@@ -187,6 +187,36 @@ test('interface: cabeçalhos de segurança, cache e tipos', async () => {
   assert.match(manifesto.cab['content-type'], /^application\/manifest\+json/);
 });
 
+test('conexões presas na porta pública não derrubam a privada', async () => {
+  const presas = [];
+  const status = [];
+  for (let i = 0; i < 90; i++) {
+    const r = request(
+      {
+        host: '127.0.0.1',
+        port: portas.publica,
+        path: `/s/${TOKEN}/senha`,
+        method: 'POST',
+        headers: { 'Content-Length': 100 },
+        agent: false,
+      },
+      (res) => {
+        status.push(res.statusCode);
+        res.resume();
+      },
+    );
+    r.on('error', () => {});
+    r.write('x'); // e nunca termina
+    presas.push(r);
+  }
+  await esperar(1000);
+  assert.ok(status.filter((s) => s === 429).length >= 25, `recusadas: ${status}`);
+  assert.equal((await pedir('privada', '/health')).status, 200);
+  for (const r of presas) r.destroy();
+  await esperar(3000); // a cota de pedidos por segundo volta
+  assert.equal((await pedir('publica', `/s/${TOKEN}`)).status, 200);
+});
+
 test('o Windows é levado da raiz para /dav/', async () => {
   const r = await pedir('privada', '/', { metodo: 'OPTIONS', cab: { 'User-Agent': 'DavClnt' } });
   assert.deepEqual([r.status, r.cab.location], [302, '/dav/']);

@@ -83,6 +83,21 @@ describe('lixeira', () => {
     expect(await a.nomes(p)).toEqual(['fica.txt', 'fora.txt']);
   });
 
+  it('mover uma pasta do Pessoal para a Empresa não leva o que já estava na lixeira', async () => {
+    const p = await a.pasta('Levada', null, a.pessoal);
+    const r = await a.enviar('segredo.txt', 's', { espacoId: a.pessoal, pastaId: p });
+    await excluir(r.get('X-Conceito-Item')!);
+    const mover = { espacoId: a.empresa, pastaId: null };
+    expect((await a.cliente.patch(`/api/v1/itens/${p}`).send({ local: mover })).status).toBe(200);
+    const caminho = 'Levada/segredo.txt';
+    expect((await lixeira(b)).map((i) => i.caminhoOriginal)).not.toContain(caminho);
+    // E a dona ainda o recupera, no Pessoal.
+    const volta = await restaurar(await naLixeira(caminho));
+    expect(volta.status).toBe(200);
+    expect(volta.body.espacoId ?? a.pessoal).toBe(a.pessoal);
+    expect(await a.nomes()).not.toContain('segredo.txt');
+  });
+
   it('não mostra nem deixa mexer na lixeira pessoal do outro', async () => {
     const p = await a.pasta('Privada', null, a.pessoal);
     await excluir(p);

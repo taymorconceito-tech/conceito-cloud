@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
 import request from 'supertest';
 import { Usuario } from '../src/banco/entidades.js';
+import { DiscoService } from '../src/arquivos/disco.service.js';
 import { criarAppDeTeste, type AppDeTeste } from './apoio/app.js';
 import { nuvem, type Nuvem } from './apoio/nuvem.js';
 
@@ -117,6 +118,20 @@ describe('links temporários', () => {
 
     for (let i = 0; i < 5; i++) expect((await enviar(`e${i}`)).status).toBe(401);
     expect((await enviar('abre-te')).status).toBe(429);
+    // Quem errou bloqueia só a si mesmo.
+    const deOutroLugar = fora().post(`${link.caminho}/senha`).type('form');
+    const r = await deOutroLugar.set('X-Forwarded-For', '203.0.113.9').send({ senha: 'abre-te' });
+    expect(r.status).toBe(303);
+  });
+
+  it('HEAD de uma pasta não lê os arquivos', async () => {
+    const p = await a.pasta('Pesada');
+    await a.arquivo('g.bin', 'x'.repeat(1000), p);
+    const { caminho } = await criar(p);
+    const disco = jest.spyOn(t.app.get(DiscoService), 'conferirSemLinks');
+    expect((await fora().head(`${caminho}/baixar`)).status).toBe(200);
+    expect(disco).not.toHaveBeenCalled();
+    disco.mockRestore();
   });
 
   it('uma pasta baixa como zip íntegro', async () => {

@@ -199,6 +199,19 @@ describe('envio tus', () => {
     expect(await a.nomes()).not.toContain('queda.txt');
   });
 
+  it('o registro de um envio não é acessível como se fosse outro envio', async () => {
+    const r = await a.cliente.post('/api/v1/uploads').set({
+      'Tus-Resumable': '1.0.0',
+      'Upload-Length': '4',
+      'Upload-Metadata': meta({ espacoId: a.empresa, nome: 'alheio.bin' }),
+    });
+    const url = r.get('Location')!;
+    const apagar = await b.cliente.delete(`${url}.json`).set('Tus-Resumable', '1.0.0');
+    expect(apagar.status).toBe(404);
+    expect((await head(a, url)).status).toBe(200);
+    await a.cliente.delete(url).set('Tus-Resumable', '1.0.0');
+  });
+
   it('apaga só os envios parados há mais de 7 dias', async () => {
     const [velho, novo] = await Promise.all(
       ['velho.bin', 'novo.bin'].map(async (n) => (await criar(a, n, 9)).get('Location')!),

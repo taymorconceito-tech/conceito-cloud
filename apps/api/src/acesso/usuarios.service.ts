@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
-import { Espaco, Usuario, type Papel } from '../banco/entidades.js';
+import { DataSource, IsNull } from 'typeorm';
+import { Espaco, SenhaApp, Sessao, Usuario, type Papel } from '../banco/entidades.js';
 import { ErroApp } from '../comum/erros.js';
 
 export const normalizarEmail = (email: string) => email.normalize('NFC').trim().toLowerCase();
@@ -57,6 +57,28 @@ export class UsuariosService {
       .set({ firebaseUid: uid })
       .where('id = :id AND firebase_uid IS NULL', { id: usuario.id })
       .execute();
+    return r.affected === 1;
+  }
+
+  /** Corta o acesso de alguém na hora, em todos os aparelhos. Os arquivos ficam. */
+  async desativar(email: string): Promise<boolean> {
+    return this.banco.transaction(async (em) => {
+      const u = await em.getRepository(Usuario).findOneBy({ email: normalizarEmail(email) });
+      if (!u) return false;
+      await em.getRepository(Usuario).update(u.id, { ativo: false });
+      await em.getRepository(Sessao).delete({ userId: u.id });
+      await em
+        .getRepository(SenhaApp)
+        .update({ userId: u.id, revogadaEm: IsNull() }, { revogadaEm: new Date() });
+      return true;
+    });
+  }
+
+  /** Devolve o acesso. As senhas de app revogadas não voltam. */
+  async reativar(email: string): Promise<boolean> {
+    const r = await this.banco
+      .getRepository(Usuario)
+      .update({ email: normalizarEmail(email) }, { ativo: true });
     return r.affected === 1;
   }
 

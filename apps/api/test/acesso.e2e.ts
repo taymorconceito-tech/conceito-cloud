@@ -187,6 +187,22 @@ describe('senhas de app', () => {
   });
 });
 
+describe('desativar', () => {
+  it('encerra as sessões e revoga as senhas de app; reativar não as devolve', async () => {
+    const { cliente } = await t.entrar('desligado@exemplo.com');
+    const { usuario, senha } = (await cliente.post('/api/v1/auth/senhas-app').send({ nome: 'pc' }))
+      .body;
+    const comSenha = () => request(t.http).get('/api/v1/auth/session').auth(usuario, senha);
+    expect((await comSenha()).status).toBe(200);
+    expect(await usuarios.desativar('DESLIGADO@exemplo.com')).toBe(true);
+    expect((await cliente.get('/api/v1/auth/session')).status).toBe(401);
+    expect((await comSenha()).status).toBe(401);
+    expect(await usuarios.reativar('desligado@exemplo.com')).toBe(true);
+    expect((await comSenha()).status).toBe(401);
+    expect(await usuarios.desativar('ninguem@exemplo.com')).toBe(false);
+  });
+});
+
 describe('acesso de emergência', () => {
   const entrar = (email: string, senha: string) => post('emergencia', { email, senha });
 
@@ -201,6 +217,9 @@ describe('acesso de emergência', () => {
       expect((await entrar('chefe@exemplo.com', 'errada')).status).toBe(401);
     }
     expect((await entrar('chefe@exemplo.com', SENHA)).status).toBe(429);
+    // De outro aparelho a senha certa continua valendo.
+    const outro = post('emergencia', { email: 'chefe@exemplo.com', senha: SENHA });
+    expect((await outro.set('X-Forwarded-For', '100.64.0.9')).status).toBe(200);
 
     await t.banco.query(`UPDATE login_attempts SET bloqueado_ate = now() - interval '1 second'`);
     expect((await entrar('chefe@exemplo.com', SENHA)).status).toBe(200);

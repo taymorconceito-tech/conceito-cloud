@@ -12,15 +12,13 @@ import type { Usuario } from '../banco/entidades.js';
 import { ErroApp } from '../comum/erros.js';
 import { ArvoreService } from './arvore.service.js';
 import { ConteudoService } from './conteudo.service.js';
-import { DiscoService, semEspaco } from './disco.service.js';
+import { DiscoService, FOLGA, semEspaco } from './disco.service.js';
 import { validarNome } from './nomes.js';
 
 export const ROTA_ENVIOS = '/api/v1/uploads';
 /** Um envio parado pode ser retomado por este tempo. */
 const VALIDADE = 7 * 86_400_000;
 const MEMORIA_CONCLUIDOS = 3_600_000;
-/** Nunca enche o disco até o fim: o banco e as versões também precisam de espaço. */
-const FOLGA = 200 * 1024 * 1024;
 
 /** Metadados que o cliente manda na criação (protocolo tus, `Upload-Metadata`). */
 const metadados = z.object({
@@ -88,6 +86,9 @@ export class EnvioTusService {
     if (req.method === 'GET') throw new ErroApp(405, 'metodo_invalido', 'Método não permitido');
 
     const id = req.path.slice(1);
+    // O servidor tus aceitaria `<id>.json`, que é o registro do envio, sem achar o dono.
+    if (id && !/^[0-9a-f-]{36}$/.test(id))
+      throw new ErroApp(404, 'nao_encontrado', 'Não encontrado');
     if (req.method === 'HEAD' && this.finalizando.has(id)) {
       throw new ErroApp(423, 'finalizando', 'O envio está sendo finalizado');
     }

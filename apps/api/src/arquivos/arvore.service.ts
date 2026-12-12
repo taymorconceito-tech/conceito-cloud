@@ -232,6 +232,16 @@ export class ArvoreService {
       if (mudouDeEspaco) {
         // Para quem sincroniza, sair de um espaço é uma exclusão e entrar no outro, uma criação.
         await op.registrar(no, 'delete', caminhoAntigo);
+        // O que já foi excluído de dentro dela fica na lixeira do espaço antigo: quem só vê o novo
+        // não pode restaurar o que nunca lhe foi mostrado.
+        await op.em.query(
+          `WITH RECURSIVE t AS (
+             SELECT id FROM nodes WHERE id = $1
+             UNION ALL SELECT n.id FROM nodes n JOIN t ON n.parent_id = t.id
+           ) UPDATE nodes SET parent_id = NULL
+             WHERE id IN (SELECT id FROM t) AND id IN (SELECT node_id FROM trash)`,
+          [no.id],
+        );
         await op.em.query(
           `WITH RECURSIVE t AS (
              SELECT id FROM nodes WHERE id = $1
@@ -247,11 +257,6 @@ export class ArvoreService {
            ) UPDATE share_links SET revogado_em = now()
              WHERE revogado_em IS NULL AND node_id IN (SELECT id FROM t)`,
           [no.id],
-        );
-        // Itens que já estavam na lixeira seguem a pasta, senão ficariam no espaço antigo.
-        await op.em.query(
-          `UPDATE trash SET space_id = n.space_id FROM nodes n
-           WHERE n.id = trash.node_id AND trash.space_id <> n.space_id`,
         );
       }
       Object.assign(no, {

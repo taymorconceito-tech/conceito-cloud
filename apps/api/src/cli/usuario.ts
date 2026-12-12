@@ -2,6 +2,8 @@
  * Autoriza um e-mail a entrar na nuvem.
  *   criar <email> "<nome>" [--admin]
  *   desvincular <email>      esquece a conta Google do 1º login
+ *   desativar <email>        corta o acesso na hora, em todos os aparelhos
+ *   reativar <email>
  */
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
@@ -11,7 +13,8 @@ import { validarAmbiente } from '../config/ambiente.js';
 
 const admin = process.argv.includes('--admin');
 const [acao, email, nome] = process.argv.slice(2).filter((a) => a !== '--admin');
-const uso = 'Uso: usuario criar <email> "<nome>" [--admin] | usuario desvincular <email>';
+const uso =
+  'Uso: usuario criar <email> "<nome>" [--admin] | usuario desvincular|desativar|reativar <email>';
 
 const banco = await new DataSource(opcoesDoBanco(validarAmbiente(process.env))).initialize();
 try {
@@ -22,6 +25,12 @@ try {
   } else if (acao === 'desvincular' && email) {
     if (!(await usuarios.desvincularFirebase(email))) throw new Error('E-mail não encontrado');
     console.log('Pronto: o próximo login vincula a conta de novo');
+  } else if (acao === 'desativar' && email) {
+    if (!(await usuarios.desativar(email))) throw new Error('E-mail não encontrado');
+    console.log('Pronto: sessões encerradas e senhas de app revogadas. Os arquivos continuam lá');
+  } else if (acao === 'reativar' && email) {
+    if (!(await usuarios.reativar(email))) throw new Error('E-mail não encontrado');
+    console.log('Pronto: a pessoa pode entrar de novo');
   } else {
     throw new Error(uso);
   }

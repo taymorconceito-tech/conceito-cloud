@@ -1,6 +1,12 @@
 # Produção. Em desenvolvimento, o docker-compose.override.yml entra sozinho.
 # No mini PC, defina COMPOSE_FILE=docker-compose.yml no .env para ignorar o override.
 name: conceito-cloud
+
+# O log de cada serviço para de crescer em 50 MB.
+x-log: &log
+  driver: json-file
+  options: { max-size: 10m, max-file: '5' }
+
 services:
   db:
     image: postgres:18-alpine
@@ -13,6 +19,8 @@ services:
       test: pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-conceito}
       interval: 5s
       retries: 20
+    networks: [banco]
+    logging: *log
     restart: unless-stopped
 
   api:
@@ -41,6 +49,8 @@ services:
       interval: 10s
       start_period: 60s
       retries: 5
+    networks: [banco, default]
+    logging: *log
     restart: unless-stopped
 
   # Interface e entrada única: :80 para a rede privada, :8443 só para os links (deploy/nginx).
@@ -62,6 +72,7 @@ services:
       test: wget -qO /dev/null http://127.0.0.1/
       interval: 10s
       retries: 5
+    logging: *log
     restart: unless-stopped
 
   # Entrada pela rede privada: https://<nome>.<tailnet>.ts.net -> web:80 (deploy/tailscale/serve.json).
@@ -91,6 +102,7 @@ services:
       retries: 3
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
+    logging: *log
     restart: unless-stopped
 
   # Liga o Tailscale Funnel (porta 8443) só enquanto houver link ativo.
@@ -107,6 +119,7 @@ services:
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     stop_grace_period: 40s
+    logging: *log
     restart: unless-stopped
 
   # Cópia diária, cifrada, no disco USB (deploy/backup). Os dados entram só para leitura.
@@ -142,6 +155,8 @@ services:
     # Ler arquivos de qualquer dono, devolvê-los ao dono certo e subir o banco do teste de restauração.
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, KILL]
     security_opt: ['no-new-privileges:true']
+    networks: [banco]
+    logging: *log
     restart: unless-stopped
 
   # Só para scripts/restaurar-backup.sh: o mesmo backup, com permissão de escrever nos dados.
@@ -153,6 +168,10 @@ services:
     volumes: ['${DATA_DIR:-./dados}:/dados:rw']
     healthcheck: { disable: true }
     restart: 'no'
+
+# O banco fica numa rede à parte: quem lida com a internet (web, tailscale e funil) não o alcança.
+networks:
+  banco:
 
 volumes:
   pgdata:

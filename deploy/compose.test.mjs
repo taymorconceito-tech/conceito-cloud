@@ -31,6 +31,12 @@ test('disco de backup ausente é erro, não uma pasta nova no disco do servidor'
   assert.notEqual(monta('backup', '/backup').bind?.create_host_path, true);
 });
 
+test('quem lida com a internet não alcança o banco', () => {
+  const noBanco = Object.entries(services).filter(([, s]) => 'banco' in s.networks);
+  assert.deepEqual(noBanco.map(([n]) => n).sort(), ['api', 'backup', 'db', 'restaurar']);
+  assert.deepEqual(Object.keys(services.db.networks), ['banco']);
+});
+
 test('tailscale, funil, backup e restaurar só sobem quando pedidos', () => {
   const comPerfil = Object.entries(services).filter(([, s]) => s.profiles?.length);
   assert.deepEqual(comPerfil.map(([n]) => n).sort(), ['backup', 'funil', 'restaurar', 'tailscale']);

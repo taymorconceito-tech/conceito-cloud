@@ -24,6 +24,7 @@ Abra `https://nuvem.exemplo.ts.net` e entre com o Google. Só entram os e-mails 
 - Arraste arquivos ou pastas para a página para enviar. Se a conexão cair, o envio continua de onde parou.
 - O que você exclui vai para a **Lixeira** e fica lá por 30 dias.
 - Ao substituir um arquivo, o anterior fica guardado: menu **⋮** do arquivo, **Versões**.
+- **Mover do Pessoal para a Empresa** leva junto as versões anteriores, e os outros podem abri-las. Para levar só a versão atual, use **Copiar**. O que você já tinha excluído fica na sua lixeira.
 
 ## No celular
 

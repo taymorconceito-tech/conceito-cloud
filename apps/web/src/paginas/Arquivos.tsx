@@ -293,6 +293,13 @@ export function Arquivos() {
           acao={janela.tipo === 'mover' ? 'Mover para cá' : 'Copiar para cá'}
           inicio={aqui}
           excluidos={janela.itens}
+          aviso={(destino) =>
+            janela.tipo === 'mover' &&
+            destino !== espacoId &&
+            espacos.data?.find((e) => e.id === espacoId)?.tipo === 'pessoal'
+              ? 'As versões anteriores vão junto, e os outros poderão abri-las. Para levar só a versão atual, use Copiar.'
+              : undefined
+          }
           aoFechar={() => setJanela(null)}
           aoEscolher={(local) => {
             const { tipo, itens: alvo } = janela;

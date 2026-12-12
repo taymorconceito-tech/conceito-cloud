@@ -4,7 +4,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { AcessoGuard, lerBasic } from '../acesso/acesso.guard.js';
 import { ArvoreService, type Local } from '../arquivos/arvore.service.js';
 import { ConteudoService, type EtagEsperada } from '../arquivos/conteudo.service.js';
-import { DiscoService, semEspaco } from '../arquivos/disco.service.js';
+import { DiscoService, FOLGA, semEspaco } from '../arquivos/disco.service.js';
 import { enviarArquivo, tipoSeguro } from '../arquivos/download.js';
 import { EspacosService } from '../arquivos/espacos.service.js';
 import { LixeiraService } from '../arquivos/lixeira.service.js';
@@ -17,9 +17,9 @@ import { CABECALHO_XML, esc, lerProppatch } from './xml.js';
 export const ROTA_DAV = '/dav';
 const METODOS =
   'OPTIONS, PROPFIND, PROPPATCH, GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE, LOCK, UNLOCK';
-const CORPO_XML_MAXIMO = 256 * 1024;
+/** Os pedidos reais têm menos de 4 KB, e a leitura fica lenta com XML grande feito de má-fé. */
+const CORPO_XML_MAXIMO = 16 * 1024;
 const NS_WINDOWS = 'urn:schemas-microsoft-com:';
-const FOLGA = 200 * 1024 * 1024;
 
 /** O que um caminho de /dav aponta. `nomes` é o caminho dentro do espaço. */
 interface Alvo {

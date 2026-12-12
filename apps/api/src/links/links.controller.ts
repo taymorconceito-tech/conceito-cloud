@@ -97,12 +97,13 @@ export class LinkPublicoController {
   senha(
     @Param('token') token: string,
     @Body() corpo: { senha?: unknown } | undefined,
+    @Req() req: Request,
     @Res() res: Response,
   ) {
     return this.comPagina(res, async () => {
       const { link, no } = await this.links.abrir(token);
       const senha = typeof corpo?.senha === 'string' ? corpo.senha.slice(0, 200) : '';
-      if (!(await this.links.conferirSenha(link, senha))) {
+      if (!(await this.links.conferirSenha(link, senha, req.ip ?? ''))) {
         this.html(res, 401, no.nome, this.corpo(token, link, no, false, 'Senha incorreta.'));
         return;
       }

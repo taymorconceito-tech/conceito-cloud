@@ -31,6 +31,13 @@ proxy_read_timeout 1h;
 proxy_send_timeout 1h;
 send_timeout 5m;
 
+# Limites da porta pública. São da porta toda, e não por pessoa: o que importa é a rede privada não
+# cair junto. Cada download ocupa uma conexão.
+limit_conn_zone $server_port zone=publica_conexoes:64k;
+limit_req_zone $server_port zone=publica_pedidos:64k rate=20r/s;
+limit_conn_status 429;
+limit_req_status 429;
+
 server {
     listen 80 default_server;
     root /usr/share/nginx/html;
@@ -84,9 +91,15 @@ server {
     listen 8443 default_server;
     error_log /dev/stderr crit;
 
+    limit_conn publica_conexoes 60;
+    limit_req zone=publica_pedidos burst=60 nodelay;
+    limit_req_log_level info;
     client_max_body_size 4k;
-    client_header_timeout 15s;
-    client_body_timeout 15s;
+    client_header_timeout 10s;
+    client_body_timeout 10s;
+    keepalive_timeout 10s;
+    # Só a senha do link: o nginx a junta inteira antes de ocupar a api.
+    proxy_request_buffering on;
 
     location / {
         return 404;

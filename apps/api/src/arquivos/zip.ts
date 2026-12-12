@@ -19,6 +19,11 @@ export async function enviarZip(
   res.setHeader('Content-Type', 'application/zip');
   res.setHeader('Content-Disposition', disposicao('attachment', `${pasta.nome}.zip`));
   res.setHeader('Cache-Control', 'private, no-store');
+  // Sem isto, um HEAD leria a pasta inteira do disco para nada.
+  if (res.req.method === 'HEAD') {
+    res.end();
+    return;
+  }
 
   // Sem compressão: quase tudo já vem comprimido (fotos, PDF, Office), e o mini PC agradece.
   const zip = new ZipArchive({ store: true });

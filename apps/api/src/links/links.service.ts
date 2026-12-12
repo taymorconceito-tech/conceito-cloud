@@ -110,10 +110,12 @@ export class LinksService {
     return certo.length === dado.length && timingSafeEqual(certo, dado);
   }
 
-  async conferirSenha(link: LinkTemporario, senha: string): Promise<boolean> {
+  async conferirSenha(link: LinkTemporario, senha: string, ip: string): Promise<boolean> {
     if (!link.senhaHash) return true;
     const hash = link.senhaHash;
-    const certo = await this.limite.tentar([`link:${link.id}`], async () =>
+    // Quem tem o link e não a senha não pode bloquear quem tem as duas coisas.
+    const chaves = [`link:${link.id}:${ip}`, { chave: `link:${link.id}`, max: 50 }];
+    const certo = await this.limite.tentar(chaves, async () =>
       (await argon2.verify(hash, senha)) ? true : null,
     );
     return certo === true;

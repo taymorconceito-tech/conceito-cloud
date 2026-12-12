@@ -27,6 +27,10 @@ export interface Recebido {
   sha256: string;
 }
 
+/** Nunca enche o disco até o fim: o banco e as versões também precisam de espaço. */
+export const FOLGA = 200 * 1024 * 1024;
+const CONFERIR_ESPACO_A_CADA = 64 * 1024 * 1024;
+
 const codigo = (e: unknown) => (e as NodeJS.ErrnoException).code;
 
 /** Único ponto que toca o disco. Caminhos são sempre relativos a DATA_DIR (ADR 0002). */
@@ -86,12 +90,18 @@ export class DiscoService {
     const caminho = this.novoTemporario();
     const hash = createHash('sha256');
     let tamanho = 0;
+    let desdeAConferencia = 0;
     const arquivo = await open(caminho, 'wx', 0o644);
     try {
       for await (const pedaco of fluxo as AsyncIterable<Buffer>) {
         hash.update(pedaco);
         tamanho += pedaco.length;
         await arquivo.writeFile(pedaco);
+        // Nem todo cliente diz o tamanho antes: confere no caminho, para nunca encher o disco.
+        if ((desdeAConferencia += pedaco.length) >= CONFERIR_ESPACO_A_CADA) {
+          desdeAConferencia = 0;
+          if ((await this.espaco()).livre < FOLGA) throw semEspaco();
+        }
       }
       await arquivo.sync();
     } catch (e) {

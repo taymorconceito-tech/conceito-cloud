@@ -14,6 +14,7 @@ export function EscolherPasta({
   acao,
   inicio,
   excluidos,
+  aviso,
   aoEscolher,
   aoFechar,
 }: {
@@ -22,6 +23,8 @@ export function EscolherPasta({
   inicio: LocalEscolhido;
   /** Pastas que estão sendo movidas: não podem ser o destino. */
   excluidos: Item[];
+  /** Algo a saber antes de confirmar este destino. */
+  aviso?: (espacoId: string) => string | undefined;
   aoEscolher: (l: LocalEscolhido) => void;
   aoFechar: () => void;
 }) {
@@ -89,6 +92,7 @@ export function EscolherPasta({
           </li>
         )}
       </ul>
+      {aviso?.(local.espacoId) && <p className="mt-3 text-sm">{aviso(local.espacoId)}</p>}
       <button
         className="botao botao-principal mt-4 w-full"
         disabled={!q.isSuccess}

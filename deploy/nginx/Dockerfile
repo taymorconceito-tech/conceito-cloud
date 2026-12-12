@@ -11,6 +11,8 @@ RUN npm run build -w @conceito/shared && npm run build -w @conceito/web
 
 FROM nginx:stable-alpine
 ENV NGINX_ENVSUBST_FILTER=^FIREBASE_ FIREBASE_AUTH_DOMAIN=sem-firebase.invalid
+# Conexões paradas na porta pública não podem esgotar as da rede privada.
+RUN sed -i 's/worker_connections .*/worker_connections 16384;/' /etc/nginx/nginx.conf
 COPY deploy/nginx/*.template /etc/nginx/templates/
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 80 8443

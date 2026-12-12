@@ -35,6 +35,8 @@ O servidor roda num mini PC (ADR 0004) e precisa ser acessado de qualquer lugar 
   - **não há link ativo e o Funnel está ligado:** roda `tailscale funnel --https=8443 off`.
 - A API não recebe acesso ao Tailscale; só o `funil` tem.
 - Endereço do link: `https://<nome>.<tailnet>.ts.net:8443/s/<token>`.
+- A porta 8443 aceita no máximo 60 conexões e 20 pedidos por segundo, no total: um abuso derruba os links, e não a rede privada (auditoria de 2026-12-12).
+- `web`, `tailscale` e `funil` ficam numa rede do compose que não alcança o banco.
 - Padrões: validade de 24 h, máximo de 7 dias, senha opcional, somente download, revogável. Detalhes no ADR 0005.
 - Limites conhecidos do Funnel: banda limitada (não divulgada) e domínio `ts.net`. Aceitáveis para um uso eventual.
 
