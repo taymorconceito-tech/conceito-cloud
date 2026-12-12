@@ -89,7 +89,7 @@ export function Arquivos() {
 
   return (
     <div
-      className="min-h-[70dvh]"
+      className="min-h-[50dvh]"
       onDragOver={(e) => {
         if (busca || !e.dataTransfer.types.includes('Files')) return;
         e.preventDefault();
@@ -104,7 +104,7 @@ export function Arquivos() {
         {busca ? (
           <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">Busca por “{busca}”</h1>
         ) : (
-          <nav aria-label="Caminho" className="min-w-0 flex-1">
+          <nav aria-label="Caminho" className="w-full min-w-0 sm:w-auto sm:flex-1">
             <ol className="flex flex-wrap items-center text-lg font-semibold">
               {[{ id: '', nome: nomeDoEspaco }, ...trilha].map((t, n, todas) => (
                 <li key={t.id} className="flex min-w-0 items-center">

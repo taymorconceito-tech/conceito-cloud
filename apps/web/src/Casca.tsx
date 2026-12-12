@@ -6,7 +6,7 @@ import { PainelDeEnvios } from './arquivos/PainelDeEnvios';
 import { mensagemDe } from './comum/api';
 
 const aba = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center rounded-md px-3 text-sm whitespace-nowrap ${
+  `flex min-h-11 items-center rounded-md px-2.5 text-sm whitespace-nowrap sm:px-3 ${
     isActive ? 'bg-realce font-semibold' : 'text-suave hover:bg-realce'
   }`;
 
@@ -22,7 +22,7 @@ export function Casca() {
     if (inicio) void ir(q ? `/e/${inicio}?${new URLSearchParams({ q })}` : `/e/${inicio}`);
   };
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-40 sm:px-6">
+    <div className="mx-auto max-w-6xl px-4 pb-28 sm:px-6">
       <header className="flex flex-wrap items-center gap-x-6 gap-y-2 py-4">
         <NavLink to="/" className="flex items-center gap-3 font-semibold">
           <img src="/icone.svg" alt="" className="size-8 rounded-md" />
@@ -43,7 +43,10 @@ export function Casca() {
           Sair
         </button>
       </header>
-      <nav aria-label="Seções" className="mb-5 flex gap-1 overflow-x-auto">
+      <nav
+        aria-label="Seções"
+        className="mb-5 flex gap-0.5 overflow-x-auto [scrollbar-width:none] sm:gap-1"
+      >
         {espacos.data?.map((e) => (
           <NavLink key={e.id} to={`/e/${e.id}`} className={aba}>
             {e.nome}
