@@ -54,6 +54,7 @@ $programa = "$env:LOCALAPPDATA\ConceitoCloud\conceito-sync.exe"
 $chave = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ConceitoCloud'
 
 $p1 = Start-Process $Instalador -PassThru
+Write-Host 'abriu o instalador'
 $j = NovaJanela 'a janela do instalador'
 Carregou $j | Out-Null
 Fotografar '1-instalar'
@@ -61,6 +62,7 @@ Pedir $j 'instalar'
 Esperar 'o instalador terminar' 20 { $p1.HasExited } | Out-Null
 if (-not (Test-Path $programa)) { throw 'o programa não foi copiado' }
 
+Write-Host 'instalou'
 $j2 = NovaJanela 'a janela do programa instalado'
 Carregou $j2 | Out-Null
 Fotografar '2-conectar'
@@ -72,7 +74,10 @@ Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force
 Esperar 'o programa terminar com a janela fechada' 20 { -not (Get-Process conceito-sync -ErrorAction SilentlyContinue) } | Out-Null
 
 # Pelo comando que o Windows usa em "Aplicativos instalados".
-cmd /c (Get-ItemProperty $chave).UninstallString
+$comando = (Get-ItemProperty $chave).UninstallString
+if ($comando -ne "`"$programa`" desinstalar") { throw "comando de desinstalar errado: $comando" }
+Start-Process $programa 'desinstalar' # sem esperar: a janela fica aberta até o clique
+Write-Host 'pediu para remover'
 $j3 = NovaJanela 'a janela de remover'
 Carregou $j3 | Out-Null
 Fotografar '3-remover'

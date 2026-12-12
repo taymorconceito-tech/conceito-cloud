@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths: ['sync/**', 'scripts/testar-instalador.ps1', '.github/workflows/windows.yml']
   workflow_dispatch:
+concurrency:
+  group: windows
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -30,6 +33,7 @@ jobs:
           go build -trimpath -ldflags "-s -w -H windowsgui -X conceito-cloud/sync/internal/nuvem.Versao=teste" -o dist/Instalador.exe ./cmd/conceito-sync
       - name: Usar o instalador pela janela
         if: ${{ !cancelled() }}
+        timeout-minutes: 6
         run: ../scripts/testar-instalador.ps1 dist/Instalador.exe fotos
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
