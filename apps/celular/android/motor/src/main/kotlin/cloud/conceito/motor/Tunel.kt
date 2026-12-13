@@ -41,6 +41,8 @@ class Chave(val privada: ByteArray, val publica: String)
  */
 class Tunel private constructor(private val sessao: Session, val porta: Int, val identidade: String) : AutoCloseable {
     val base get() = "http://127.0.0.1:$porta"
+    /** O login do Google só aceita `localhost`, e não o número. */
+    val baseNoNavegador get() = "http://localhost:$porta"
     val vivo get() = sessao.isConnected
 
     override fun close() = sessao.disconnect()

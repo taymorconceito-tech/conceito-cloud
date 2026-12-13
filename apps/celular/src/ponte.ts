@@ -35,12 +35,13 @@ export interface LinhaDoHistorico {
 /** A parte nativa: android/app/src/main/java/cloud/conceito/celular/ConceitoPlugin.kt. */
 export interface Ponte {
   estado(): Promise<EstadoDoApp>;
-  entrar(d: {
-    modo: 'ssh' | 'https';
-    servidor: string;
-    email: string;
-    senha: string;
-  }): Promise<{ nome: string }>;
+  /** Com `google`, abre o navegador e espera a pessoa escolher a conta. */
+  entrar(
+    d: { modo: 'ssh' | 'https'; servidor: string } & (
+      { google: true } | { email: string; senha: string }
+    ),
+  ): Promise<{ nome: string }>;
+  cancelarEntrada(): Promise<void>;
   sair(): Promise<void>;
   listarPastas(d: { caminho: string }): Promise<{ arquivos: number; pastas: string[] }>;
   espacos(): Promise<{ espacos: { id: string; tipo: 'empresa' | 'pessoal'; nome: string }[] }>;

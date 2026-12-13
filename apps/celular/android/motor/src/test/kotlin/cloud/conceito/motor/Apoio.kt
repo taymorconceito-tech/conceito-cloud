@@ -18,11 +18,13 @@ object Servidor {
     val raizDoProjeto get() = raiz
     val url: String get() = pronto.getString("url")
     val email: String get() = pronto.getJSONArray("contas").getJSONObject(0).getString("usuario")
+    /** A sessão de quem já entrou no navegador. */
+    val cookie: String get() = pronto.getJSONArray("contas").getJSONObject(0).getString("cookie")
     val senha: String get() = pronto.getJSONArray("contas").getJSONObject(0).getString("senha")
 
     /** No GitHub os testes com a api são obrigatórios; em outro lugar, só com a variável ligada. */
     fun exigir() = assumeTrue("defina TESTES_COM_API=1", System.getenv("TESTES_COM_API") == "1")
-    fun nuvem(pedaco: Long = 8L shl 20) = Nuvem(url, email, senha, pedaco) { 10 }
+    fun nuvem(pedaco: Long = 8L shl 20) = Nuvem(url, Acesso(email, senha), pedaco) { 10 }
 }
 
 class Memoria(vararg pastas: Pasta) : Registro {

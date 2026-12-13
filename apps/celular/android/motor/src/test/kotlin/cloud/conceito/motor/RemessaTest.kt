@@ -122,7 +122,7 @@ class RemessaTest {
 
     @Test fun `senha errada para tudo`() {
         arquivo("a.jpg", "a".toByteArray())
-        val errada = Nuvem(Servidor.url, "ninguem@exemplo.com", "00000000-x") { 1 }
+        val errada = Nuvem(Servidor.url, Acesso("ninguem@exemplo.com", "00000000-x")) { 1 }
         val e = assertThrows(Recusa::class.java) { rodar(errada) }
         assertEquals(401, e.status)
     }
@@ -130,7 +130,7 @@ class RemessaTest {
     @Test fun `sem conexao nao conclui nada`() {
         arquivo("a.jpg", "a".toByteArray())
         rodar()
-        assertThrows(SemConexao::class.java) { rodar(Nuvem("http://127.0.0.1:1", "a@b.c", "x") { 1 }) }
+        assertThrows(SemConexao::class.java) { rodar(Nuvem("http://127.0.0.1:1", Acesso("a@b.c", "x")) { 1 }) }
         assertEquals(Estado.ENVIADO, registro.de("a.jpg").estado)
     }
 

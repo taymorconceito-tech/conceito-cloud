@@ -58,12 +58,12 @@ private const val ENVIOS = "/api/v1/uploads"
 /** A API da nuvem (ADR 0005). [base] é só a origem, sem barra no fim. */
 class Nuvem(
     private val base: String,
-    email: String,
-    senha: String,
+    /** Nula só enquanto se entra pelo navegador. */
+    acesso: Acesso?,
     private val pedaco: Long = 8L shl 20,
     private val pausa: (Int) -> Long = { n -> minOf(1000L shl (n - 1), 15_000L) },
 ) {
-    private val credencial = Credentials.basic(email, senha, Charsets.UTF_8)
+    private val credencial = acesso?.let { Credentials.basic(it.email, it.senha, Charsets.UTF_8) }
     private val http = OkHttpClient.Builder()
         // A API nunca redireciona. Seguir mandaria a senha a outro lugar.
         .followRedirects(false)
@@ -84,6 +84,23 @@ class Nuvem(
     fun quem(): Usuario = ler {
         val o = JSONObject(chamar("GET", "/auth/session"))
         Usuario(o.getString("email"), o.getString("nome"))
+    }
+
+    /** Sem conta, a nuvem responde de um jeito que só ela tem. */
+    fun conferirEndereco() {
+        try {
+            chamar("GET", "/auth/session")
+        } catch (e: Recusa) {
+            if (e.codigo == "nao_autenticado") return
+            throw e
+        }
+        throw SemConexao("Este endereço não parece ser o da nuvem. Confira")
+    }
+
+    /** Troca o código que o navegador trouxe por uma senha de app deste celular. */
+    fun trocar(codigo: String, verificador: String): Acesso = ler {
+        val o = JSONObject(chamar("POST", "/auth/computador/trocar", JSONObject().put("codigo", codigo).put("verificador", verificador)))
+        Acesso(o.getString("usuario"), o.getString("senha"))
     }
 
     fun espacos(): List<Espaco> = ler {
@@ -138,7 +155,8 @@ class Nuvem(
 
     private fun fazer(pedido: Request.Builder, vararg esperados: Int): Response {
         val r = try {
-            http.newCall(pedido.header("Authorization", credencial).header("X-Conceito-CSRF", "1").build()).execute()
+            credencial?.let { pedido.header("Authorization", it) }
+            http.newCall(pedido.header("X-Conceito-CSRF", "1").build()).execute()
         } catch (e: Interrompido) {
             throw e
         } catch (e: ArquivoMudou) {

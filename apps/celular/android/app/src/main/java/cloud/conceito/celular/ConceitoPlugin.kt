@@ -1,6 +1,7 @@
 package cloud.conceito.celular
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -8,14 +9,17 @@ import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
 import android.provider.Settings
+import cloud.conceito.motor.Acesso
 import cloud.conceito.motor.Arquivo
 import cloud.conceito.motor.Estado
+import cloud.conceito.motor.LoginCancelado
 import cloud.conceito.motor.NaoAutorizado
 import cloud.conceito.motor.Pasta
 import cloud.conceito.motor.Quando
 import cloud.conceito.motor.Recusa
 import cloud.conceito.motor.Regras
 import cloud.conceito.motor.Tunel
+import cloud.conceito.motor.entrarPeloNavegador
 import cloud.conceito.motor.ignorado
 import cloud.conceito.motor.lerDestino
 import cloud.conceito.motor.normalizarServidor
@@ -26,12 +30,17 @@ import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
 import java.io.File
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 /** A ponte entre as telas (apps/celular/src/ponte.ts) e o Android. */
 @CapacitorPlugin(name = "Conceito")
 class ConceitoPlugin : Plugin() {
     private val fila = Executors.newSingleThreadExecutor()
+    /** À parte: o login espera a pessoa por minutos, e a tela continua consultando o estado. */
+    private val demorada = Executors.newSingleThreadExecutor()
+    private val entrada = AtomicInteger()
     private val cofre by lazy { Cofre(context) }
     private val banco by lazy { Banco.de(context) }
     private val raiz get() = Environment.getExternalStorageDirectory()
@@ -39,7 +48,7 @@ class ConceitoPlugin : Plugin() {
     private class Falha(val codigo: String, mensagem: String, val dados: JSObject? = null) : Exception(mensagem)
 
     /** Fora da tela: rede e disco não podem travá-la. */
-    private fun fazer(call: PluginCall, fn: () -> JSObject?) = fila.execute {
+    private fun fazer(call: PluginCall, onde: Executor = fila, fn: () -> JSObject?) = onde.execute {
         try {
             val r = fn()
             if (r == null) call.resolve() else call.resolve(r)
@@ -78,28 +87,64 @@ class ConceitoPlugin : Plugin() {
 
     // ---------- conta ----------
 
+    /** Com o Google, pelo navegador, ou com uma senha de app digitada. */
     @PluginMethod
-    fun entrar(call: PluginCall) = fazer(call) {
-        val modo = call.texto("modo")
-        val servidor = call.texto("servidor").let { if (modo == "ssh") lerDestino(it).toString() else normalizarServidor(it) }
-        val nova = Conta(modo, servidor, call.texto("email").lowercase(), call.texto("senha"))
-        val anterior = cofre.conta
-        val (quem, espacos) = try {
-            Ligacao.abrir(cofre, nova).use { it.nuvem.quem() to it.nuvem.espacos() }
-        } catch (_: NaoAutorizado) {
-            val comando = Tunel.comando("${Build.MANUFACTURER}-${Build.MODEL}", cofre.chave().publica, cofre.identidade(servidor))
-            throw Falha("nao_autorizado", "O servidor ainda não autorizou este celular", JSObject().put("comando", comando))
+    fun entrar(call: PluginCall) {
+        // Uma tentativa nova encerra a que ficou esperando o navegador.
+        val vez = entrada.incrementAndGet()
+        fazer(call, demorada) {
+            val modo = call.texto("modo")
+            val servidor = call.texto("servidor").let { if (modo == "ssh") lerDestino(it).toString() else normalizarServidor(it) }
+            val google = call.getBoolean("google", false) == true
+            try {
+                val acesso = if (google) pelaConta(modo, servidor, vez) else Acesso(call.texto("email").lowercase(), call.texto("senha"))
+                JSObject().put("nome", concluir(modo, servidor, acesso))
+            } catch (_: NaoAutorizado) {
+                val comando = Tunel.comando(aparelho, cofre.chave().publica, cofre.identidade(servidor))
+                throw Falha("nao_autorizado", "O servidor ainda não autorizou este celular", JSObject().put("comando", comando))
+            } catch (_: LoginCancelado) {
+                throw Falha("cancelado", "O login foi cancelado")
+            }
         }
-        val conta = nova.copy(email = quem.email)
+    }
+
+    @PluginMethod
+    fun cancelarEntrada(call: PluginCall) {
+        entrada.incrementAndGet()
+        call.resolve()
+    }
+
+    private val aparelho get() = "${Build.MANUFACTURER}-${Build.MODEL}"
+
+    private fun pelaConta(modo: String, servidor: String, vez: Int): Acesso = Ligacao.abrir(cofre, modo, servidor, null).use { l ->
+        // Com o navegador na frente, o Android poderia congelar o app, e o túnel pararia junto.
+        LoginService.ligar(context)
+        try {
+            entrarPeloNavegador(l.nuvem, l.noNavegador, aparelho, cancelado = { entrada.get() != vez }, abrir = ::abrirNavegador)
+        } finally {
+            LoginService.desligar(context)
+        }
+    }
+
+    /** O navegador de verdade: o Google não aceita login dentro do app, e abre outra janela para a conta. */
+    private fun abrirNavegador(url: String) {
+        try {
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: ActivityNotFoundException) {
+            throw Falha("sem_navegador", "Este celular não tem um navegador para abrir o login")
+        }
+    }
+
+    private fun concluir(modo: String, servidor: String, acesso: Acesso): String {
+        val (quem, espacos) = Ligacao.abrir(cofre, modo, servidor, acesso).use { it.nuvem.quem() to it.nuvem.espacos() }
         val antes = banco.valor("pessoal")
         val pessoal = espacos.first { it.tipo == "pessoal" }.id
         // O id do espaço pessoal diz de quem é a conta, e em que nuvem, mesmo por outro endereço.
         if (antes != null && antes != pessoal) banco.limpar()
         banco.guardar("pessoal", pessoal)
-        cofre.conta = conta
+        cofre.conta = Conta(modo, servidor, quem.email, acesso.senha)
         cofre.bloqueio = null
-        if (anterior == null) EnvioWorker.agendar(context)
-        JSObject().put("nome", quem.nome)
+        return quem.nome
     }
 
     @PluginMethod
@@ -207,7 +252,7 @@ class ConceitoPlugin : Plugin() {
     private fun abrir(i: Intent) {
         try {
             activity.startActivity(i)
-        } catch (_: android.content.ActivityNotFoundException) {
+        } catch (_: ActivityNotFoundException) {
             activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
         }
     }

@@ -11,7 +11,7 @@ O usuário quer que pastas do celular (câmera, WhatsApp) subam sozinhas para a 
 - **Telas** em React, com o Capacitor. **Envio** em Kotlin, com o WorkManager, porque o JavaScript não fica vivo com o celular parado.
 - **Módulo `motor`** sem nada do Android: regras, cliente da API e túnel. É testado contra a api e um servidor SSH de verdade.
 - **Túnel SSH dentro do app** (JSch e Bouncy Castle), com uma chave por celular, autorizada pelo mesmo `scripts/acesso-ssh.sh` do Windows. Também aceita um endereço https.
-- **Login** por senha de app, cifrada com uma chave do Android Keystore.
+- **Login com o Google** pelo navegador, com a mesma troca de código do programa do Windows: o app fica com uma senha de app só dele, cifrada com uma chave do Android Keystore. O Google não aceita login dentro do WebView. Também dá para digitar uma senha de app.
 - **Só copia.** Não há código que apague ou altere arquivos do celular. A limpeza após 5 meses fica para depois de haver backup no servidor ([plano](../plano-2026-12-12-app-celular.md), seção 5).
 - **APK gerado pelo GitHub Actions**, fora da Play Store, que restringe o acesso a todos os arquivos.
 
