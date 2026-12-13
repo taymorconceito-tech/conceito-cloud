@@ -1,0 +1,111 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, expect, test, vi } from 'vitest';
+import type { EstadoDoApp, Ponte } from './ponte';
+
+const ponte = vi.hoisted(() => ({}) as Record<keyof Ponte, ReturnType<typeof vi.fn>>);
+vi.mock('@capacitor/core', () => ({ registerPlugin: () => ponte }));
+const { App } = await import('./App');
+
+const tudo = { arquivos: true, localizacao: true, avisos: true, bateria: true };
+const dentro: EstadoDoApp = {
+  conta: { modo: 'ssh', servidor: '192.0.2.1', email: 'ana@exemplo.com' },
+  regras: { quando: 'parado', soWifi: true },
+  permissoes: tudo,
+  wifi: true,
+  pastas: [{ id: 7, caminho: 'DCIM/Camera', destino: 'Celular/Camera', subpastas: false }],
+  enviados: 3,
+  pendentes: 2,
+  erros: 0,
+};
+let estado: EstadoDoApp;
+
+beforeEach(() => {
+  estado = { ...dentro };
+  Object.assign(ponte, {
+    estado: vi.fn(async () => estado),
+    entrar: vi.fn(async () => ({ nome: 'Ana' })),
+    sair: vi.fn(async () => {}),
+    listarPastas: vi.fn(async () => ({ arquivos: 4, pastas: ['DCIM', 'Download'] })),
+    espacos: vi.fn(async () => ({
+      espacos: [
+        { id: 'e', tipo: 'empresa', nome: 'Empresa' },
+        { id: 'p', tipo: 'pessoal', nome: 'Pessoal' },
+      ],
+    })),
+    incluirPasta: vi.fn(async () => {}),
+    esquecerPasta: vi.fn(async () => {}),
+    definirRegras: vi.fn(async () => {}),
+    enviarAgora: vi.fn(async () => {}),
+    historico: vi.fn(async () => ({ enviados: [], erros: [] })),
+    pedirPermissao: vi.fn(async () => {}),
+  });
+});
+
+test('na primeira vez por SSH mostra o comando para autorizar', async () => {
+  estado = { ...dentro, conta: undefined };
+  ponte.entrar.mockRejectedValueOnce({
+    code: 'nao_autorizado',
+    message: 'x',
+    data: { comando: 'sudo bash scripts/acesso-ssh.sh autorizar OnePlus' },
+  });
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText('Endereço do servidor'), '192.0.2.1');
+  await userEvent.type(screen.getByLabelText('E-mail'), 'ana@exemplo.com');
+  await userEvent.type(screen.getByLabelText('Senha de app'), 'segredo');
+  await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+  expect(await screen.findByText(/acesso-ssh.sh autorizar OnePlus/)).toBeTruthy();
+  expect(ponte.entrar).toHaveBeenCalledWith({
+    modo: 'ssh',
+    servidor: '192.0.2.1',
+    email: 'ana@exemplo.com',
+    senha: 'segredo',
+  });
+});
+
+test('com o acesso recusado, pede para entrar de novo', async () => {
+  estado = { ...dentro, bloqueio: 'A senha deste celular foi recusada' };
+  render(<App />);
+  expect(await screen.findByText(/foi recusada/)).toBeTruthy();
+  expect((screen.getByLabelText('E-mail') as HTMLInputElement).value).toBe('ana@exemplo.com');
+});
+
+test('sem Wi-Fi pergunta antes de usar os dados do celular', async () => {
+  estado = { ...dentro, wifi: false };
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Enviar agora' }));
+  expect(ponte.enviarAgora).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Usar dados do celular' }));
+  expect(ponte.enviarAgora).toHaveBeenCalledWith({ dadosMoveis: true });
+});
+
+test('inclui a câmera no espaço pessoal e avisa sobre a Empresa', async () => {
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Incluir pasta' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Câmera' }));
+  await waitFor(() =>
+    expect((screen.getByLabelText('Espaço na nuvem') as HTMLSelectElement).value).toBe('p'),
+  );
+  await userEvent.selectOptions(screen.getByLabelText('Espaço na nuvem'), 'e');
+  expect(screen.getByText(/visto por todos/)).toBeTruthy();
+  await userEvent.selectOptions(screen.getByLabelText('Espaço na nuvem'), 'p');
+  await userEvent.click(screen.getByRole('button', { name: 'Enviar esta pasta' }));
+  expect(ponte.incluirPasta).toHaveBeenCalledWith({
+    caminho: 'DCIM/Camera',
+    espacoId: 'p',
+    destino: 'Celular/Camera',
+    subpastas: false,
+  });
+});
+
+test('mostra só as permissões que faltam e muda as regras', async () => {
+  estado = { ...dentro, permissoes: { ...tudo, bateria: false } };
+  render(<App />);
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Permitir: Funcionar com a tela apagada' }),
+  );
+  expect(ponte.pedirPermissao).toHaveBeenCalledWith({ qual: 'bateria' });
+  expect(screen.queryByText('Acesso aos arquivos')).toBeNull();
+  await userEvent.selectOptions(screen.getByLabelText('Quando enviar'), 'carregando');
+  expect(ponte.definirRegras).toHaveBeenCalledWith({ quando: 'carregando', soWifi: true });
+});

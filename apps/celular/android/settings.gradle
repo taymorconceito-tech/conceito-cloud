@@ -1,0 +1,4 @@
+include ':app'
+include ':motor'
+
+apply from: 'capacitor.settings.gradle'

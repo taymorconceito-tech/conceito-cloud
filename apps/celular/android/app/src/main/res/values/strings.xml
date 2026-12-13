@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Conceito Cloud</string>
+    <string name="title_activity_main">Conceito Cloud</string>
+    <string name="package_name">cloud.conceito.celular</string>
+    <string name="custom_url_scheme">cloud.conceito.celular</string>
+</resources>

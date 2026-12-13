@@ -1,0 +1,22 @@
+@import '../../web/src/estilo.css';
+
+@layer base {
+  body {
+    padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+    padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  }
+}
+@layer components {
+  .botao {
+    @apply bg-marca text-sobre-marca min-h-11 rounded-lg px-4 font-medium disabled:opacity-50;
+  }
+  .botao-leve {
+    @apply border-linha text-tinta min-h-11 rounded-lg border px-4 disabled:opacity-50;
+  }
+  .campo {
+    @apply border-linha bg-painel min-h-11 w-full rounded-lg border px-3;
+  }
+  .cartao {
+    @apply border-linha bg-painel flex flex-col gap-3 rounded-xl border p-4;
+  }
+}

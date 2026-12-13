@@ -4,6 +4,8 @@ COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/api apps/api
 COPY apps/web/package.json apps/web/
+# O npm ci confere o lock com todos os workspaces, mesmo os que não vão na imagem.
+COPY apps/celular/package.json apps/celular/
 RUN npm ci -w @conceito/shared -w @conceito/api --include-workspace-root
 RUN npm run build -w @conceito/shared && npm run build -w @conceito/api
 RUN npm prune --omit=dev -w @conceito/shared -w @conceito/api

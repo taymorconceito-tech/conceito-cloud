@@ -1,0 +1,50 @@
+apply plugin: 'com.android.application'
+
+// A assinatura precisa ser sempre a mesma, senão o Android não deixa atualizar por cima. A chave vem
+// do GitHub (segredos); sem ela, o APK sai com a chave de testes da própria máquina.
+def chave = System.getenv('ANDROID_KEYSTORE')
+
+android {
+    namespace = "cloud.conceito.celular"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "cloud.conceito.celular"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
+        versionName "0.1.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+    }
+    signingConfigs {
+        if (chave) {
+            fixa {
+                storeFile file(chave)
+                storePassword System.getenv('ANDROID_KEYSTORE_SENHA')
+                keyAlias 'conceito'
+                keyPassword System.getenv('ANDROID_KEYSTORE_SENHA')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (chave) signingConfig signingConfigs.fixa
+        }
+    }
+    packaging {
+        resources.excludes += ['META-INF/versions/**', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA']
+    }
+    lint {
+        // Fora da Play Store: o acesso a todos os arquivos é o que o app precisa para ler o WhatsApp.
+        disable 'ScopedStorage', 'BatteryLife'
+    }
+}
+
+dependencies {
+    implementation project(':motor')
+    implementation "androidx.appcompat:appcompat:$rootProject.ext.androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$rootProject.ext.androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$rootProject.ext.coreSplashScreenVersion"
+    implementation 'androidx.work:work-runtime:2.12.0'
+    implementation project(':capacitor-android')
+}
+
+apply from: 'capacitor.build.gradle'
