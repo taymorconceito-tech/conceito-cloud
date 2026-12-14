@@ -15,7 +15,7 @@ export function Historico({ aoFechar }: { aoFechar: () => void }) {
         {erro && <p role="alert">{erro}</p>}
         {dados && dados.erros.length > 0 && (
           <>
-            <h3 className="font-semibold">Com erro</h3>
+            <h2 className="font-semibold">Com erro</h2>
             <ul className="flex flex-col gap-2">
               {dados.erros.map((l) => (
                 <li key={l.caminho} className="break-all">
@@ -26,7 +26,7 @@ export function Historico({ aoFechar }: { aoFechar: () => void }) {
             </ul>
           </>
         )}
-        <h3 className="font-semibold">Últimos enviados</h3>
+        <h2 className="font-semibold">Últimos enviados</h2>
         {dados?.enviados.length === 0 && <p className="text-suave">Nada ainda.</p>}
         <ul className="flex flex-col gap-2">
           {dados?.enviados.map((l, i) => (
@@ -42,7 +42,7 @@ export function Historico({ aoFechar }: { aoFechar: () => void }) {
         </ul>
         {dados && dados.liberados.length > 0 && (
           <>
-            <h3 className="font-semibold">Apagados do celular (estão na nuvem)</h3>
+            <h2 className="font-semibold">Apagados do celular (estão na nuvem)</h2>
             <ul className="flex flex-col gap-2">
               {dados.liberados.map((l, i) => (
                 <li key={i} className="break-all">

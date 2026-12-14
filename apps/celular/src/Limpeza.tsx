@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { Dialogo } from '../../web/src/comum/Dialogo';
+import { Escudo, Lixeira, Relogio } from './Icones';
+import { Grupo, Linha, LinhaBotao, LinhaChave } from './Lista';
 import { ponte, type EstadoDoApp } from './ponte';
 
 /** A mesma de ConceitoPlugin.kt, que confere de novo. */
 const FRASE = 'apagar do celular';
 const PADRAO = 5;
+/** Sem ícone, mas alinhada com as outras linhas. */
+const RECUO = <span className="block size-6" />;
 const PRAZOS = [1, 2, 3, 5, 6, 12];
 const emMeses = (n: number) => (n === 1 ? '1 mês' : `${n} meses`);
 
@@ -32,58 +36,77 @@ export function Limpeza({
     const r = { ...limpeza, ...nova };
     void fazer(ponte.definirLimpeza({ meses: r.meses, exigirBackup: r.exigirBackup }));
   };
+  const escolherPrazo = () => {
+    setMeses(limpeza.meses ?? PADRAO);
+    setJanela('prazo');
+  };
   const protecao = limpeza.exigirBackup
     ? 'Só é apagado o que está igual na nuvem e já entrou num backup dela.'
     : 'Só é apagado o que está igual na nuvem. O backup não é conferido.';
 
   return (
-    <section className="cartao" aria-label="Espaço no celular">
-      <h3 className="font-semibold">Liberar espaço no celular</h3>
-      <p>
-        {limpeza.meses
-          ? `Ligado: apaga do celular ${emMeses(limpeza.meses)} depois do envio. Na nuvem, tudo continua.`
-          : 'Desligado: o app só copia, e nada é apagado do celular.'}
-      </p>
-      {limpeza.situacao && (
-        <p className="text-suave text-sm">
-          Última limpeza: {limpeza.situacao}
-          {limpeza.situacaoEm && ` (${new Date(limpeza.situacaoEm).toLocaleString('pt-BR')})`}
-        </p>
-      )}
-      <button
-        className="botao-leve"
-        onClick={() => {
-          setMeses(limpeza.meses ?? PADRAO);
-          setJanela('prazo');
-        }}
-      >
-        {limpeza.meses ? 'Mudar o prazo' : 'Apagar sozinho depois de um tempo'}
-      </button>
-      {limpeza.meses && (
-        <button className="botao-leve" onClick={() => definir({ meses: undefined })}>
-          Desligar a limpeza
-        </button>
-      )}
-      <label className="flex min-h-11 items-center gap-2">
-        <input
-          type="checkbox"
-          checked={limpeza.exigirBackup}
-          onChange={(e) =>
-            e.target.checked ? definir({ exigirBackup: true }) : setJanela('semBackup')
+    <>
+      <Grupo titulo="Liberar espaço no celular">
+        <LinhaChave
+          icone={<Relogio />}
+          titulo="Apagar sozinho depois de um tempo"
+          detalhe={
+            limpeza.meses
+              ? 'Some só do celular. Na nuvem, tudo continua.'
+              : 'Desligado: o app só copia, e nada é apagado do celular.'
           }
+          ligada={Boolean(limpeza.meses)}
+          aoMudar={(ligar) => (ligar ? escolherPrazo() : definir({ meses: undefined }))}
         />
-        Só apagar o que já está no backup da nuvem
-      </label>
-      <button
-        className="botao-leve text-perigo"
-        disabled={enviados === 0}
-        onClick={() => {
-          setFrase('');
-          setJanela('tudo');
-        }}
-      >
-        Apagar agora tudo o que já foi enviado
-      </button>
+        {limpeza.meses && (
+          <LinhaBotao
+            icone={RECUO}
+            titulo="Prazo"
+            detalhe={`${emMeses(limpeza.meses)} depois do envio`}
+            aoTocar={escolherPrazo}
+            abre
+          />
+        )}
+        <LinhaChave
+          icone={<Escudo />}
+          titulo="Só apagar o que já está no backup"
+          detalhe={
+            limpeza.exigirBackup
+              ? 'Protege as fotos se o disco da nuvem quebrar'
+              : 'Sem essa proteção, a única cópia pode ser a da nuvem'
+          }
+          ligada={limpeza.exigirBackup}
+          aoMudar={(ligar) => (ligar ? definir({ exigirBackup: true }) : setJanela('semBackup'))}
+        />
+        {limpeza.situacao && (
+          <Linha
+            icone={RECUO}
+            titulo="Última limpeza"
+            detalhe={
+              limpeza.situacao +
+              (limpeza.situacaoEm
+                ? ` (${new Date(limpeza.situacaoEm).toLocaleString('pt-BR')})`
+                : '')
+            }
+          />
+        )}
+        <LinhaBotao
+          icone={<Lixeira />}
+          titulo="Apagar agora tudo o que já foi enviado"
+          detalhe={
+            enviados === 0
+              ? 'Nada para apagar agora'
+              : `Até ${enviados} ${enviados === 1 ? 'arquivo' : 'arquivos'}, ${tamanho(bytesEnviados)}`
+          }
+          disabled={enviados === 0}
+          aoTocar={() => {
+            setFrase('');
+            setJanela('tudo');
+          }}
+          perigo
+          abre
+        />
+      </Grupo>
 
       {janela === 'prazo' && (
         <Dialogo titulo="Apagar do celular sozinho" aoFechar={fechar}>
@@ -169,6 +192,6 @@ export function Limpeza({
           </div>
         </Dialogo>
       )}
-    </section>
+    </>
   );
 }

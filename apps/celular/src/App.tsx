@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Barra, Conteudo } from './Barra';
 import { Entrar } from './Entrar';
 import { Inicio } from './Inicio';
 import { comoErro, ponte, type EstadoDoApp } from './ponte';
@@ -27,16 +28,16 @@ export function App() {
     return () => clearInterval(relogio);
   }, [atualizar]);
 
+  if (estado?.conta && !estado.bloqueio) {
+    return <Inicio estado={estado} atualizar={atualizar} aviso={erro} />;
+  }
   return (
-    <main className="mx-auto flex max-w-xl flex-col gap-4 p-4">
-      <h1 className="text-marca text-2xl font-semibold">Conceito Cloud</h1>
-      {erro && <p role="alert">{erro}</p>}
-      {estado &&
-        (estado.conta && !estado.bloqueio ? (
-          <Inicio estado={estado} atualizar={atualizar} />
-        ) : (
-          <Entrar estado={estado} aoEntrar={atualizar} />
-        ))}
-    </main>
+    <>
+      <Barra titulo="Conceito Cloud" />
+      <Conteudo>
+        {erro && <p role="alert">{erro}</p>}
+        {estado && <Entrar estado={estado} aoEntrar={atualizar} />}
+      </Conteudo>
+    </>
   );
 }

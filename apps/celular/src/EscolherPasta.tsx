@@ -86,7 +86,7 @@ export function EscolherPasta({ aoFechar }: { aoFechar: () => void }) {
         }}
       >
         <section className="cartao" aria-label="Destino">
-          <h3 className="font-semibold break-words">{caminho}</h3>
+          <h2 className="font-semibold break-words">{caminho}</h2>
           <label>
             Espaço na nuvem
             <select

@@ -1,16 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Dialogo } from '../../web/src/comum/Dialogo';
 import { Conexao } from './Conexao';
 import { EscolherPasta } from './EscolherPasta';
+import { Mais, Pasta, Pessoa, Sair, Servidor, Wifi } from './Icones';
 import { Limpeza } from './Limpeza';
+import { Grupo, Linha, LinhaBotao, LinhaChave } from './Lista';
 import { Permissoes } from './Permissoes';
-import { ponte, type EstadoDoApp, type Quando } from './ponte';
+import { ponte, type EstadoDoApp, type PastaEnviada, type Quando } from './ponte';
 import { Tela } from './Tela';
 
-const QUANDO: Record<Quando, string> = {
-  parado: 'Com o celular parado (tela apagada há 5 minutos)',
-  carregando: 'Só carregando',
-  sempre: 'A qualquer momento',
+const QUANDO: Record<Quando, { nome: string; detalhe: string }> = {
+  parado: { nome: 'Com o celular parado', detalhe: 'Tela apagada há 5 minutos' },
+  carregando: { nome: 'Só carregando', detalhe: 'Enquanto estiver na tomada' },
+  sempre: { nome: 'A qualquer momento', detalhe: 'Mesmo com você usando o celular' },
 };
+const nomeDaPasta = (p: PastaEnviada) => p.caminho.split('/').pop()!;
 
 /** Tudo o que se configura no app. */
 export function Configuracoes({
@@ -27,96 +31,112 @@ export function Configuracoes({
   aoFechar: () => void;
 }) {
   const [tela, setTela] = useState<'pasta' | 'conexao'>();
-  const { regras } = estado;
+  const [parar, setParar] = useState<PastaEnviada>();
+  const [sair, setSair] = useState(false);
+  const rolagem = useRef(0);
+  const { regras, permissoes } = estado;
+
+  const abrir = (nova: 'pasta' | 'conexao') => {
+    rolagem.current = window.scrollY;
+    setTela(nova);
+  };
   const voltar = () => {
     setTela(undefined);
     void fazer(Promise.resolve()); // mostra já o que mudou
   };
+  // Depois de a Tela rolar para o alto: quem volta reencontra a página onde a deixou.
+  useEffect(() => {
+    if (!tela) window.scrollTo(0, rolagem.current);
+  }, [tela]);
 
   if (tela === 'pasta') return <EscolherPasta aoFechar={voltar} />;
   if (tela === 'conexao') return <Conexao conta={conta} aoFechar={voltar} />;
 
   return (
     <Tela titulo="Configurações" aoVoltar={aoFechar}>
-      <Permissoes permissoes={estado.permissoes} fazer={fazer} />
+      <Permissoes permissoes={permissoes} fazer={fazer} />
 
-      <section className="cartao" aria-label="Pastas">
-        <h3 className="font-semibold">Pastas enviadas</h3>
-        {estado.pastas.length === 0 && <p className="text-suave">Nenhuma ainda.</p>}
+      <Grupo titulo="Pastas enviadas">
         {estado.pastas.map((p) => (
-          <div key={p.id} className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="break-words">{p.caminho}</p>
-              <p className="text-suave text-sm break-words">para {p.destino}</p>
-            </div>
+          <Linha
+            key={p.id}
+            icone={<Pasta />}
+            titulo={nomeDaPasta(p)}
+            detalhe={`Vai para ${p.destino}`}
+          >
             <button
-              className="botao-leve"
+              className="botao-leve shrink-0"
               aria-label={`Parar de enviar ${p.caminho}`}
-              onClick={() => void fazer(ponte.esquecerPasta({ id: p.id }))}
+              onClick={() => setParar(p)}
             >
               Parar
             </button>
-          </div>
+          </Linha>
         ))}
-        <button
-          className="botao-leve"
-          disabled={!estado.permissoes.arquivos}
-          onClick={() => setTela('pasta')}
-        >
-          Incluir pasta
-        </button>
-      </section>
+        <LinhaBotao
+          icone={<Mais />}
+          titulo="Incluir pasta"
+          detalhe={
+            !permissoes.arquivos
+              ? 'Antes, permita o acesso aos arquivos'
+              : estado.pastas.length === 0
+                ? 'Nenhuma pasta é enviada ainda'
+                : undefined
+          }
+          disabled={!permissoes.arquivos}
+          aoTocar={() => abrir('pasta')}
+          abre
+        />
+      </Grupo>
 
-      <section className="cartao" aria-label="Quando enviar">
-        <h3 className="font-semibold">Quando enviar</h3>
-        <label>
-          Momento
-          <select
-            className="campo"
-            value={regras.quando}
-            onChange={(e) =>
-              void fazer(ponte.definirRegras({ ...regras, quando: e.target.value as Quando }))
-            }
-          >
-            {Object.entries(QUANDO).map(([valor, texto]) => (
-              <option key={valor} value={valor}>
-                {texto}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex min-h-11 items-center gap-2">
-          <input
-            type="checkbox"
-            checked={regras.soWifi}
-            onChange={(e) =>
-              void fazer(ponte.definirRegras({ ...regras, soWifi: e.target.checked }))
-            }
-          />
-          Só no Wi-Fi
-        </label>
-      </section>
+      <Grupo titulo="Quando enviar">
+        {(Object.keys(QUANDO) as Quando[]).map((q) => (
+          <label key={q} className="linha linha-toque">
+            <input
+              type="radio"
+              name="quando"
+              className="accent-marca m-0.5 size-5 shrink-0"
+              aria-label={QUANDO[q].nome}
+              aria-describedby={`quando-${q}`}
+              checked={regras.quando === q}
+              onChange={() => void fazer(ponte.definirRegras({ ...regras, quando: q }))}
+            />
+            <span>
+              <span className="block">{QUANDO[q].nome}</span>
+              <span id={`quando-${q}`} className="text-suave block text-sm">
+                {QUANDO[q].detalhe}
+              </span>
+            </span>
+          </label>
+        ))}
+        <LinhaChave
+          icone={<Wifi />}
+          titulo="Só no Wi-Fi"
+          detalhe={
+            regras.soWifi ? 'Não gasta os dados do celular' : 'Pode gastar os dados do celular'
+          }
+          ligada={regras.soWifi}
+          aoMudar={(soWifi) => void fazer(ponte.definirRegras({ ...regras, soWifi }))}
+        />
+      </Grupo>
 
       <Limpeza estado={estado} fazer={fazer} />
 
-      <section className="cartao" aria-label="Conexão">
-        <h3 className="font-semibold">Conexão com a nuvem</h3>
-        <p className="break-all">
-          {conta.modo === 'ssh' ? 'Por SSH' : 'Por https'}
-          <span className="text-suave block text-sm">{conta.servidor}</span>
-        </p>
-        <button className="botao-leve" onClick={() => setTela('conexao')}>
-          Mudar a conexão
-        </button>
-      </section>
+      <Grupo titulo="Conexão com a nuvem">
+        <LinhaBotao
+          icone={<Servidor />}
+          titulo={conta.modo === 'ssh' ? 'Por SSH' : 'Por endereço https'}
+          detalhe={conta.servidor}
+          aoTocar={() => abrir('conexao')}
+          abre
+        />
+      </Grupo>
 
-      <section className="cartao" aria-label="Conta">
-        <h3 className="font-semibold">Conta</h3>
-        <p className="break-all">{conta.email}</p>
-        <button className="botao-leve" onClick={() => void fazer(ponte.sair())}>
-          Sair da conta
-        </button>
-      </section>
+      <Grupo titulo="Conta">
+        <Linha icone={<Pessoa />} titulo={conta.email} />
+        <LinhaBotao icone={<Sair />} titulo="Sair da conta" aoTocar={() => setSair(true)} perigo />
+      </Grupo>
+
       {/* A página é comprida: o erro fica à vista onde a pessoa estiver. */}
       {erro && (
         <p
@@ -125,6 +145,41 @@ export function Configuracoes({
         >
           {erro}
         </p>
+      )}
+
+      {parar && (
+        <Dialogo titulo="Parar de enviar?" aoFechar={() => setParar(undefined)}>
+          <div className="flex flex-col gap-3">
+            <p className="break-words">
+              O que aparecer em <strong>{nomeDaPasta(parar)}</strong> não irá mais para a nuvem. O
+              que já foi enviado continua lá, e nada é apagado do celular.
+            </p>
+            <p className="text-suave text-sm break-words">Pasta no celular: {parar.caminho}</p>
+            <button
+              className="botao-leve text-perigo"
+              onClick={() => {
+                setParar(undefined);
+                void fazer(ponte.esquecerPasta({ id: parar.id }));
+              }}
+            >
+              Parar de enviar
+            </button>
+          </div>
+        </Dialogo>
+      )}
+
+      {sair && (
+        <Dialogo titulo="Sair da conta?" aoFechar={() => setSair(false)}>
+          <div className="flex flex-col gap-3">
+            <p>
+              O envio para até você entrar de novo. Com esta mesma conta, as pastas continuam aqui.
+              Se entrar com outra, será preciso escolhê-las de novo.
+            </p>
+            <button className="botao-leve text-perigo" onClick={() => void fazer(ponte.sair())}>
+              Sair
+            </button>
+          </div>
+        </Dialogo>
       )}
     </Tela>
   );

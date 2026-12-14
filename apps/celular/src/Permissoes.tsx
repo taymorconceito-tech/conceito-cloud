@@ -1,3 +1,4 @@
+import { Grupo, Linha } from './Lista';
 import { ponte, type Permissao } from './ponte';
 
 const PERMISSOES: Record<Permissao, { nome: string; motivo: string }> = {
@@ -27,23 +28,18 @@ export function Permissoes({
   const faltam = (Object.keys(PERMISSOES) as Permissao[]).filter((p) => !permissoes[p]);
   if (faltam.length === 0) return null;
   return (
-    <section className="cartao" aria-label="Permissões">
-      <h2 className="font-semibold">Falta permitir</h2>
+    <Grupo titulo="Falta permitir">
       {faltam.map((p) => (
-        <div key={p} className="flex items-center justify-between gap-3">
-          <div>
-            <p>{PERMISSOES[p].nome}</p>
-            <p className="text-suave text-sm">{PERMISSOES[p].motivo}</p>
-          </div>
+        <Linha key={p} titulo={PERMISSOES[p].nome} detalhe={PERMISSOES[p].motivo}>
           <button
-            className="botao-leve"
+            className="botao-leve shrink-0"
             aria-label={`Permitir: ${PERMISSOES[p].nome}`}
             onClick={() => void fazer(ponte.pedirPermissao({ qual: p }))}
           >
             Permitir
           </button>
-        </div>
+        </Linha>
       ))}
-    </section>
+    </Grupo>
   );
 }

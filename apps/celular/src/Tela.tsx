@@ -1,4 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { Barra, BotaoDaBarra, Conteudo } from './Barra';
+import { Seta } from './Icones';
 import { ponte } from './ponte';
 
 /** Uma tela que se abre por cima de outra. O botão e o gesto de voltar do Android fazem o mesmo. */
@@ -33,13 +35,15 @@ export function Tela({
 
   return (
     <>
-      <div className="flex items-center gap-3">
-        <button className="botao-leve shrink-0" onClick={aoVoltar}>
-          ← Voltar
-        </button>
-        <h2 className="min-w-0 text-lg font-semibold break-words">{titulo}</h2>
-      </div>
-      {children}
+      <Barra
+        titulo={titulo}
+        esquerda={
+          <BotaoDaBarra nome="Voltar" aoTocar={aoVoltar}>
+            <Seta />
+          </BotaoDaBarra>
+        }
+      />
+      <Conteudo>{children}</Conteudo>
     </>
   );
 }

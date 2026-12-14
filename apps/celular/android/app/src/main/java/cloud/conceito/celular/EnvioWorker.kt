@@ -46,6 +46,7 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
 
     /** A conta e a conexão com que esta rodada começou. */
     private var usada: Conta? = null
+    private var pastas = emptyList<Long>()
 
     override fun doWork(): Result {
         // Duas rodadas não podem mexer no mesmo arquivo ao mesmo tempo. A pedida espera: com a pessoa
@@ -57,6 +58,7 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
         try {
             val conta = cofre.conta ?: return Result.success()
             usada = conta
+            pastas = banco.pastas().map { it.id }
             if (cofre.bloqueio != null || banco.pastas().isEmpty()) return Result.success()
             if (!pedido) esperarFicarParado()
             motivo()?.let {
@@ -132,10 +134,13 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
         val agora = SystemClock.elapsedRealtime()
         if (agora - conferidoEm > 1000) {
             conferidoEm = agora
-            pode = motivo() == null
+            pode = motivo() == null && aindaVale()
         }
         return pode
     }
+
+    /** A pessoa pode sair da conta ou parar uma pasta no meio da rodada: nada mais é enviado nem apagado. */
+    private fun aindaVale() = cofre.conta?.email == usada?.email && banco.pastas().map { it.id }.containsAll(pastas)
 
     /** A rodada cai a cada 15 minutos: se faltam poucos minutos de tela apagada, vale esperar. */
     private fun esperarFicarParado() {

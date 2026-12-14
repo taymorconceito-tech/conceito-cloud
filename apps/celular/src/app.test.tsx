@@ -25,7 +25,9 @@ let estado: EstadoDoApp;
 let ouvintes: (() => void)[];
 /** O que o Android faz quando a pessoa usa o gesto de voltar. */
 const gestoDeVoltar = () => act(async () => ouvintes.forEach((fn) => fn()));
-const clicar = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
+const chave = (name: string) => screen.getByRole('switch', { name });
+const clicar = async (name: string | RegExp) =>
+  userEvent.click(await screen.findByRole('button', { name }));
 
 beforeEach(() => {
   estado = { ...dentro };
@@ -128,7 +130,7 @@ test('sem Wi-Fi pergunta antes de usar os dados do celular', async () => {
 test('inclui a câmera no espaço pessoal e avisa sobre a Empresa', async () => {
   render(<App />);
   await clicar('Configurações');
-  await clicar('Incluir pasta');
+  await clicar(/^Incluir pasta/);
   await userEvent.click(await screen.findByRole('button', { name: 'Câmera' }));
   await waitFor(() =>
     expect((screen.getByLabelText('Espaço na nuvem') as HTMLSelectElement).value).toBe('p'),
@@ -154,7 +156,7 @@ test('mostra só as permissões que faltam e muda as regras', async () => {
   expect(ponte.pedirPermissao).toHaveBeenCalledWith({ qual: 'bateria' });
   expect(screen.queryByText('Acesso aos arquivos')).toBeNull();
   await clicar('Configurações');
-  await userEvent.selectOptions(screen.getByLabelText('Momento'), 'carregando');
+  await userEvent.click(screen.getByLabelText('Só carregando'));
   expect(ponte.definirRegras).toHaveBeenCalledWith({ quando: 'carregando', soWifi: true });
 });
 
@@ -162,7 +164,7 @@ test('a limpeza vem desligada, e ao ligar sugere 5 meses', async () => {
   render(<App />);
   await clicar('Configurações');
   expect(await screen.findByText(/^Desligado: o app só copia/)).toBeTruthy();
-  await userEvent.click(screen.getByRole('button', { name: 'Apagar sozinho depois de um tempo' }));
+  await userEvent.click(chave('Apagar sozinho depois de um tempo'));
   expect((screen.getByLabelText('Quanto tempo depois do envio') as HTMLSelectElement).value).toBe(
     '5',
   );
@@ -175,7 +177,8 @@ test('com a limpeza ligada, dá para desligar e para dispensar o backup', async 
   estado = { ...dentro, limpeza: { meses: 3, exigirBackup: true } };
   render(<App />);
   await clicar('Configurações');
-  await clicar('Desligar a limpeza');
+  expect(screen.getByText('3 meses depois do envio')).toBeTruthy();
+  await userEvent.click(chave('Apagar sozinho depois de um tempo'));
   expect(ponte.definirLimpeza).toHaveBeenCalledWith({ meses: undefined, exigirBackup: true });
   ponte.definirLimpeza.mockClear();
   await userEvent.click(screen.getByLabelText(/Só apagar o que já está no backup/));
@@ -186,10 +189,9 @@ test('com a limpeza ligada, dá para desligar e para dispensar o backup', async 
 
 test('para apagar tudo é preciso digitar a frase', async () => {
   render(<App />);
-  const abrir = () =>
-    userEvent.click(screen.getByRole('button', { name: 'Apagar agora tudo o que já foi enviado' }));
+  const abrir = () => userEvent.click(screen.getByRole('button', { name: /^Apagar agora tudo/ }));
   await clicar('Configurações');
-  await screen.findByText('DCIM/Camera');
+  await screen.findByText('Vai para Celular/Camera');
   await abrir();
   await userEvent.click(screen.getByRole('button', { name: 'Fechar' }));
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -215,7 +217,7 @@ test('as configurações ficam todas numa página, e o voltar leva ao início', 
     'Conta',
   ])
     expect(screen.getByRole('heading', { name: titulo })).toBeTruthy();
-  await clicar('← Voltar');
+  await clicar('Voltar');
   expect(screen.getByRole('button', { name: 'Enviar agora' })).toBeTruthy();
 });
 
@@ -224,12 +226,12 @@ test('o gesto de voltar do Android fecha a janela, depois volta tela por tela', 
   await screen.findByRole('button', { name: 'Enviar agora' });
   expect(ouvintes).toHaveLength(0); // no início, o Android sai do app
   await clicar('Configurações');
-  await clicar('Apagar sozinho depois de um tempo');
+  await userEvent.click(chave('Apagar sozinho depois de um tempo'));
   await gestoDeVoltar();
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByRole('heading', { name: 'Configurações' })).toBeTruthy();
 
-  await clicar('Incluir pasta');
+  await clicar(/^Incluir pasta/);
   await clicar('DCIM');
   await waitFor(() => expect(ouvintes).toHaveLength(1));
   await gestoDeVoltar();
@@ -245,7 +247,7 @@ test('o gesto de voltar do Android fecha a janela, depois volta tela por tela', 
 test('troca de SSH para https sem sair da conta', async () => {
   render(<App />);
   await clicar('Configurações');
-  await clicar('Mudar a conexão');
+  await clicar(/^Por SSH/);
   const campo = () => screen.getByRole('textbox') as HTMLInputElement;
   expect(campo().value).toBe('192.0.2.1');
   await userEvent.click(screen.getByLabelText('Por um endereço https'));
@@ -269,7 +271,7 @@ test('troca de SSH para https sem sair da conta', async () => {
 test('num servidor novo mostra o comando, e voltar no meio do teste desiste da troca', async () => {
   render(<App />);
   await clicar('Configurações');
-  await clicar('Mudar a conexão');
+  await clicar(/^Por SSH/);
   ponte.definirConexao.mockRejectedValueOnce({
     code: 'nao_autorizado',
     message: 'x',
@@ -280,7 +282,7 @@ test('num servidor novo mostra o comando, e voltar no meio do teste desiste da t
 
   ponte.definirConexao.mockReturnValueOnce(new Promise(() => {}));
   await clicar('Testar e salvar');
-  await clicar('← Voltar');
+  await clicar('Voltar');
   expect(ponte.cancelarEntrada).toHaveBeenCalledOnce();
   expect(screen.getByRole('heading', { name: 'Configurações' })).toBeTruthy();
 });
@@ -296,9 +298,9 @@ test('o erro de uma configuração aparece na própria página', async () => {
 test('do destino, volta à pasta em que estava, ou à lista se veio de uma sugestão', async () => {
   render(<App />);
   await clicar('Configurações');
-  await clicar('Incluir pasta');
+  await clicar(/^Incluir pasta/);
   await clicar('Câmera');
-  await clicar('← Voltar');
+  await clicar('Voltar');
   expect(await screen.findByRole('button', { name: 'Câmera' })).toBeTruthy();
   ponte.listarPastas.mockResolvedValue({ arquivos: 4, pastas: ['Camera'] });
   await clicar('DCIM');
@@ -309,6 +311,47 @@ test('do destino, volta à pasta em que estava, ou à lista se veio de uma suges
     ).toBe(false),
   );
   await clicar('Usar esta pasta');
-  await clicar('← Voltar');
+  await clicar('Voltar');
   expect(screen.getByText(/^Em DCIM\/Camera/)).toBeTruthy();
+});
+
+test('parar uma pasta e sair da conta pedem confirmação', async () => {
+  render(<App />);
+  await clicar('Configurações');
+  await clicar('Parar de enviar DCIM/Camera');
+  expect(ponte.esquecerPasta).not.toHaveBeenCalled();
+  await clicar('Parar de enviar');
+  expect(ponte.esquecerPasta).toHaveBeenCalledWith({ id: 7 });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await clicar('Sair da conta');
+  expect(ponte.sair).not.toHaveBeenCalled();
+  await clicar('Sair');
+  expect(ponte.sair).toHaveBeenCalledOnce();
+});
+
+test('sem nenhuma pasta, o início leva às configurações', async () => {
+  estado = { ...dentro, pastas: [] };
+  render(<App />);
+  await clicar('Escolher o que enviar');
+  expect(screen.getByRole('heading', { name: 'Configurações' })).toBeTruthy();
+});
+
+test('ao voltar da conexão, a página reaparece onde estava', async () => {
+  render(<App />);
+  await clicar('Configurações');
+  const rolar = vi.spyOn(window, 'scrollTo');
+  Object.defineProperty(window, 'scrollY', { value: 600, configurable: true });
+  await clicar(/^Por SSH/);
+  expect(rolar).toHaveBeenLastCalledWith(0, 0);
+  await clicar('Voltar');
+  expect(rolar).toHaveBeenLastCalledWith(0, 600);
+  rolar.mockRestore();
+});
+
+test('se o app não consegue ler a situação, as configurações avisam', async () => {
+  render(<App />);
+  await clicar('Configurações');
+  ponte.estado.mockRejectedValue({ code: 'erro', message: 'banco indisponível' });
+  await userEvent.click(chave('Só no Wi-Fi'));
+  expect((await screen.findByRole('alert')).textContent).toBe('banco indisponível');
 });
