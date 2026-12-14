@@ -10,9 +10,10 @@ data class Pasta(
     val subpastas: Boolean,
 )
 
-enum class Estado { PENDENTE, ENVIADO, ERRO }
+/** LIBERADO: apagado do celular pela limpeza; está só na nuvem. */
+enum class Estado { PENDENTE, ENVIADO, ERRO, LIBERADO }
 
-/** O que se sabe de um arquivo do celular. O app nunca o altera nem apaga. */
+/** O que se sabe de um arquivo do celular. Só a [Limpeza] apaga, e nada o altera. */
 data class Arquivo(
     val id: Long,
     val pastaId: Long,
@@ -30,6 +31,7 @@ data class Arquivo(
     val envio: String? = null,
     val envioNome: String? = null,
     val envioEsperada: String? = null,
+    val liberadoEm: Long? = null,
 )
 
 /** Onde o estado fica guardado: SQLite no celular, memória nos testes. */
@@ -39,6 +41,6 @@ interface Registro {
     /** Grava e devolve com o id preenchido, se era novo (id 0). */
     fun gravar(a: Arquivo): Arquivo
     var geracao: String?
-    /** A nuvem voltou no tempo: tudo precisa ser conferido de novo. */
+    /** A nuvem voltou no tempo: tudo o que ainda está no celular precisa ser conferido de novo. */
     fun esquecerEnviados()
 }

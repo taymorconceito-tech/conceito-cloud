@@ -1,6 +1,6 @@
 # Plano: app de celular com envio automático de pastas
 
-Data: 2026-12-12 | Status: versão de teste escrita (envio, sem limpeza); falta provar num celular | Base: [arquitetura](arquitetura.md), [ADR 0005](adr/0005-api-webdav-upload.md) (API e envio), [ADR 0009](adr/0009-acesso-remoto-e-backup.md) (backup), [ADR 0012](adr/0012-app-de-celular.md) (decisões do app)
+Data: 2026-12-12 | Status: envio e limpeza escritos; falta provar num celular | Base: [arquitetura](arquitetura.md), [ADR 0005](adr/0005-api-webdav-upload.md) (API e envio), [ADR 0009](adr/0009-acesso-remoto-e-backup.md) (backup), [ADR 0012](adr/0012-app-de-celular.md) (decisões do app)
 
 ## 1. Objetivo
 
@@ -89,12 +89,14 @@ Um arquivo só é apagado se **todas** as condições valerem na hora de apagar:
 3. `GET /api/v1/itens/:id` responde agora, e a ETag é esse mesmo SHA-256.
 4. O último backup bem-sucedido **começou depois** do envio, e tem menos de 48 horas.
 
-E também:
-- A limpeza **começa desligada** e só pode ser ligada quando o servidor informar um backup em dia. Hoje o Raspberry não tem disco de backup.
-- A primeira limpeza de cada pasta mostra a lista e o espaço a liberar, e pede confirmação.
-- Mais de 200 arquivos, ou mais de 20% da pasta, numa rodada: pede confirmação de novo.
-- Um histórico mostra o que foi apagado, quando, e onde está na nuvem.
-- Na pasta do WhatsApp, avisa que a imagem apagada deixa de abrir na conversa.
+E também (decisões do Lucas em 2026-12-14):
+- A limpeza **vem desligada**. Ao ligar, o app sugere 5 meses, e o prazo vale para todas as pastas.
+- A condição 4 pode ser dispensada, com um aviso, por quem não usa backup.
+- **Apagar agora tudo** ignora o prazo, mas não as outras condições, e exige digitar "apagar do celular".
+- Se o relógio do celular diferir do da nuvem em mais de 10 minutos, nada é apagado.
+- O histórico mostra o que foi apagado e quando.
+
+As confirmações por quantidade, previstas antes, saíram: quem liga já confirma, e cada arquivo é conferido.
 
 ## 6. Mudanças no servidor
 

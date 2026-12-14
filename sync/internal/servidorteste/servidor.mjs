@@ -30,6 +30,7 @@ const portaLivre = () =>
 
 const banco = `conceito_sync_${randomBytes(6).toString('hex')}`;
 const dados = mkdtempSync(join(tmpdir(), 'conceito-sync-dados-'));
+const estado = mkdtempSync(join(tmpdir(), 'conceito-sync-estado-'));
 const senha = randomBytes(12).toString('hex');
 const porta = await portaLivre();
 const url = `http://127.0.0.1:${porta}`;
@@ -44,6 +45,7 @@ async function fechar(codigo) {
   }
   await sql(`DROP DATABASE IF EXISTS ${banco} WITH (FORCE)`);
   rmSync(dados, { recursive: true, force: true });
+  rmSync(estado, { recursive: true, force: true });
   process.exit(codigo);
 }
 
@@ -60,6 +62,9 @@ try {
     DB_PASSWORD: servidor.password,
     DB_NAME: banco,
     DATA_DIR: dados,
+    // Vazia: quem testa escreve nela o que o serviço de backup anotaria.
+    BACKUP_ESTADO: estado,
+    PERFIS: 'backup',
   };
   const cli = (nome, args, input) => {
     const r = spawnSync(process.execPath, [join(dist, 'cli', nome), ...args], {
@@ -99,7 +104,7 @@ try {
     const app = await (await chamar('senhas-app', { nome: 'teste' }, cookie)).json();
     contas.push({ usuario, senha: app.senha, cookie });
   }
-  console.log(JSON.stringify({ url, dados, banco, contas }));
+  console.log(JSON.stringify({ url, dados, estado, banco, contas }));
 } catch (e) {
   console.error(e);
   await fechar(1);

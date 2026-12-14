@@ -2,37 +2,11 @@
 # Instala a nuvem num Ubuntu ou Debian, perguntando o que precisa. O acesso fica só por SSH (ADR 0011):
 #   bash scripts/instalar-servidor.sh
 # Pode rodar de novo quando quiser: o que já está feito é mantido, e nenhum arquivo é apagado. Serve
-# também para terminar o que ficou para depois, como o disco do backup.
+# também para terminar o que ficou para depois, como o backup.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# As perguntas leem daqui. Os programas chamados não: um deles poderia engolir as respostas.
-exec 3<&0 < /dev/null
-
-titulo() { printf '\n== %s\n' "$*"; }
-avisar() { printf 'ATENÇÃO: %s\n' "$*"; }
-falhar() {
-  printf '\nErro: %s\n' "$*" >&2
-  exit 1
-}
-perguntar() { # variável, texto, padrão
-  local resposta=
-  printf '%s%s: ' "$2" "${3:+ [$3]}"
-  read -r resposta <&3 || falhar 'a instalação foi interrompida. Rode de novo para continuar'
-  printf -v "$1" '%s' "${resposta:-${3:-}}"
-}
-ler_env() { sed -n "s/^$1=//p" .env | tail -1; }
-gravar_env() { # troca a linha, mesmo com # na frente, ou acrescenta
-  local novo
-  novo="$(mktemp .env.XXXXXX)"
-  CHAVE="$1" VALOR="$2" awk '
-    BEGIN { c = ENVIRON["CHAVE"]; v = ENVIRON["VALOR"] }
-    $0 ~ "^#?" c "=" { if (!feito) print c "=" v; feito = 1; next }
-    { print }
-    END { if (!feito) print c "=" v }' .env > "$novo"
-  chmod 600 "$novo"
-  mv "$novo" .env
-}
+. scripts/comum.sh
 
 titulo 'Conferindo o computador'
 . /etc/os-release
@@ -124,22 +98,6 @@ google="$(ler_env VITE_FIREBASE_API_KEY)"
 [ -n "$google" ] && echo "Login com o Google: projeto $(ler_env VITE_FIREBASE_PROJECT_ID)" || avisar 'sem o Firebase, só o acesso de emergência funciona'
 
 perfis="$(ler_env COMPOSE_PROFILES)"
-# O valor de exemplo, ainda comentado, não conta: ler_env só vê linhas valendo.
-if [[ ",$perfis," != *,backup,* ]]; then
-  echo
-  echo 'Backup. Precisa de um disco USB já montado (guia de instalação, "Discos").'
-  while :; do
-    perguntar destino 'Pasta do disco de backup, como /mnt/backup (só Enter: deixar para depois)' ''
-    [ -n "$destino" ] || break
-    if mountpoint -q "$destino"; then
-      [ "$(stat -c %d "$destino")" != "$($SUDO stat -c %d "$dados")" ] || { echo 'Esse é o mesmo disco dos arquivos: se ele quebrar, perde-se tudo. Use outro.'; continue; }
-      gravar_env BACKUP_DIR "$destino"
-      perfis="${perfis:+$perfis,}backup"
-      break
-    fi
-    echo "Não há disco montado em $destino."
-  done
-fi
 gravar_env COMPOSE_PROFILES "$perfis"
 
 titulo 'Preparando a nuvem (a primeira vez demora alguns minutos)'
@@ -208,6 +166,11 @@ if [ -z "$(ler_env EMERGENCIA_SENHA_HASH)" ]; then
   unset senha outra
 fi
 
+if [[ ",$perfis," != *,backup,* ]]; then
+  bash scripts/configurar-backup.sh <&3 || avisar 'o backup não foi ligado. O resto da instalação continua'
+  perfis="$(ler_env COMPOSE_PROFILES)"
+fi
+
 titulo 'SSH'
 $SUDO systemctl enable --now ssh > /dev/null 2>&1 || true
 if command -v ufw > /dev/null && $SUDO ufw status | grep -q '^Status: active'; then
@@ -225,5 +188,5 @@ cat << FIM
 3. Para usar de fora da empresa, libere uma porta no roteador:
       docs/guia-de-instalacao.md, "Usar de qualquer lugar"
 FIM
-[[ ",$perfis," == *,backup,* ]] || avisar 'o backup NÃO está ligado. Conecte um disco USB e rode este instalador de novo.'
+[[ ",$perfis," == *,backup,* ]] || avisar 'o backup NÃO está ligado. Para ligar: bash scripts/configurar-backup.sh'
 [ -n "$google" ] || avisar 'falta o login com o Google. Rode este instalador de novo com o bloco do Firebase.'

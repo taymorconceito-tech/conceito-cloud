@@ -167,7 +167,7 @@ Para usar sem o Tailscale. O programa do Windows abre sozinho um túnel SSH até
 Antes, com o Linux do passo 1 já no ar:
 
 - **Firebase:** faça o passo 5, com `localhost` no lugar do endereço do Tailscale em **Authorized domains**. Deixe à mão o bloco `firebaseConfig`, que aparece em **Project settings**, **Your apps**.
-- **Backup:** prepare o disco USB como no passo 3. Pode ficar para depois.
+- **Backup (opcional):** prepare outro disco como no passo 3, ou tenha à mão o acesso SSH a outro servidor. Pode ficar para depois.
 
 No servidor:
 
@@ -238,6 +238,21 @@ Cole no `.env` a linha que ele mostrar e rode `docker compose up -d`.
 
 ## Backup
 
+É opcional. Para ligar, trocar de lugar ou desligar, rode no servidor e responda às perguntas:
+
+```bash
+cd ~/conceito-cloud
+bash scripts/configurar-backup.sh
+```
+
+| Onde | Para quê |
+|---|---|
+| **Outro disco** no mesmo computador | Protege de um disco quebrado. Prepare o disco como no [passo 3](#3-discos) |
+| **Outro servidor**, por SSH | Protege também de roubo ou incêndio, se ele ficar em outro lugar. O script mostra a linha para rodar nele |
+| **Nenhum** | Se o disco quebrar, os arquivos se perdem. O app do celular, por padrão, também não apaga nada |
+
+Trocar ou desligar não apaga as cópias que já existem. A situação aparece na nuvem, em **Configurações**.
+
 Roda sozinho todo dia às 3h: banco, arquivos e `.env`, cifrados. Guarda 7 cópias diárias, 4 semanais e 12 mensais. Toda semana confere o disco e todo mês prova que a restauração funciona. Se o mini PC estava desligado na hora, faz ao ligar.
 
 **Olhe uma vez por mês.** A nuvem não manda aviso se o backup falhar:
@@ -251,11 +266,12 @@ docker compose logs --tail 30 backup         # o motivo
 
 | O que aparece | O que fazer |
 |---|---|
+| "não consegui falar com o servidor do backup" | O outro servidor está desligado, mudou de endereço ou foi reinstalado. Se mudou, rode `bash scripts/configurar-backup.sh` de novo |
 | "não achei o repositório" | O disco USB está desconectado. Conecte, rode `sudo mount -a` e depois `docker compose restart backup` |
 | "o repositório tem defeito" | Troque o disco USB, formate como no passo 3 e rode `docker compose run --rm backup iniciar` |
 | "não é a pasta da nuvem" | O disco de dados está desmontado. Rode `sudo mount -a` e depois `docker compose up -d --force-recreate` |
 
-**O limite deste backup:** o disco USB fica ao lado do mini PC. Incêndio ou roubo leva os dois. Se puder, tenha um segundo disco, troque os dois de vez em quando e guarde um em outro lugar.
+**O limite do backup em disco:** o disco USB fica ao lado do mini PC. Incêndio ou roubo leva os dois. Se puder, tenha um segundo disco, troque os dois de vez em quando e guarde um em outro lugar.
 
 ### Recuperar tudo num computador novo
 

@@ -42,3 +42,9 @@ test('tailscale, funil, backup e restaurar só sobem quando pedidos', () => {
   assert.deepEqual(comPerfil.map(([n]) => n).sort(), ['backup', 'funil', 'restaurar', 'tailscale']);
   assert.deepEqual(services.restaurar.profiles, ['restaurar']);
 });
+
+test('a api sabe do backup, sem poder mexer nele nem ver a chave', () => {
+  assert.equal(monta('api', '/backup-estado').read_only, true);
+  assert.equal(monta('api', '/backup-estado').source, monta('backup', '/estado').source);
+  assert.equal(monta('api', '/chave'), undefined);
+});

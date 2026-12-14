@@ -10,6 +10,12 @@
 #   testar      prova que o último backup serve: restaura o banco e confere o hash de cada arquivo
 #   restaurar   põe o último backup em /dados e no banco, que precisam estar vazios
 #   estado      quando foi o último de cada, e falha se algo estiver atrasado
+#
+# O repositório fica num disco (/backup) ou em outro servidor, por SSH (sftp://usuario@maquina/pasta).
+# Para o segundo caso, usados por scripts/configurar-backup.sh:
+#   chave       mostra a chave pública deste backup, que o outro servidor precisa aceitar
+#   identidade  busca a identidade do outro servidor e a mostra, para a pessoa conferir
+#   confiar     passa a aceitar só essa identidade
 set -euo pipefail
 
 export RESTIC_REPOSITORY="${RESTIC_REPOSITORY:-/backup/conceito}" RESTIC_CACHE_DIR=/estado/cache
@@ -17,6 +23,12 @@ DADOS="${DADOS:-/dados}"
 ESTADO="${ESTADO:-/estado}"
 HORA="${HORA:-03:00}"
 MARCA=.conceito-cloud
+CHAVE="${CHAVE:-/chave}"
+
+# O SSH nunca pergunta nada: sem a chave aceita, ou com outra identidade, falha.
+SSH="-i $CHAVE/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$CHAVE/known_hosts -o ConnectTimeout=20 -o ServerAliveInterval=30 -o ServerAliveCountMax=4"
+remoto() { [[ "$RESTIC_REPOSITORY" == sftp:* ]]; }
+restic() { if remoto; then command restic -o sftp.args="$SSH" "$@"; else command restic "$@"; fi; }
 
 log() { echo "backup: $(date '+%F %T') $*"; }
 erro() { log "ERRO: $*" >&2; return 1; }
@@ -25,22 +37,74 @@ idade() { echo $(( $(date +%s) - $(cat "$ESTADO/$1" 2>/dev/null || echo 0) )); }
 
 disco() {
   [ -n "${RESTIC_PASSWORD:-}" ] || { erro 'falta a BACKUP_SENHA no .env'; return 1; }
+  if remoto; then
+    local codigo=0
+    restic cat config > /dev/null || codigo=$?
+    case $codigo in
+      0) return 0 ;;
+      10) erro 'o outro servidor respondeu, mas não há repositório nele. Rode: bash scripts/configurar-backup.sh' ;;
+      12) erro 'a BACKUP_SENHA não é a deste repositório' ;;
+      *) erro 'não consegui falar com o servidor do backup (o motivo está acima)' ;;
+    esac
+    return 1
+  fi
   [ -f "$RESTIC_REPOSITORY/config" ] ||
     erro "não achei o repositório. O disco de backup está conectado? No primeiro uso: docker compose run --rm backup iniciar"
 }
 
 iniciar() {
   [ -n "${RESTIC_PASSWORD:-}" ] || { erro 'falta a BACKUP_SENHA no .env'; return 1; }
-  [ ! -f "$RESTIC_REPOSITORY/config" ] || { log 'o repositório já existe'; return 0; }
+  if remoto; then
+    local codigo=0
+    restic cat config > /dev/null || codigo=$?
+    case $codigo in
+      0) log 'o repositório já existe'; return 0 ;;
+      10) ;;
+      12) erro 'já existe um backup nesse lugar, com outra senha'; return 1 ;;
+      *) erro 'não consegui falar com o servidor do backup (o motivo está acima)'; return 1 ;;
+    esac
+  elif [ -f "$RESTIC_REPOSITORY/config" ]; then
+    log 'o repositório já existe'
+    return 0
+  fi
   restic init
 }
 
+# O que se sabe vale para um lugar só. Com outro destino, "feito há 2 h" seria mentira: volta a "nunca".
+anotar_destino() {
+  local antes nome
+  antes="$(cat "$ESTADO/destino" 2> /dev/null || true)"
+  [ "$antes" != "$RESTIC_REPOSITORY" ] || return 0
+  if [ -n "$antes" ]; then
+    for nome in backup inicio conferencia teste; do echo 0 > "$ESTADO/$nome"; done
+  fi
+  echo "$RESTIC_REPOSITORY" > "$ESTADO/destino"
+}
+
+# ---------- o outro servidor ----------
+
+chave() {
+  [ -f "$CHAVE/id_ed25519" ] || ssh-keygen -q -t ed25519 -N '' -C conceito-backup -f "$CHAVE/id_ed25519"
+  cat "$CHAVE/id_ed25519.pub"
+}
+
+identidade() {
+  [[ "$RESTIC_REPOSITORY" =~ ^sftp://[^@/]+@([^:/]+)(:([0-9]+))?/ ]] || { erro 'o destino não é outro servidor'; return 1; }
+  ssh-keyscan -T 15 -t ed25519,ecdsa,rsa -p "${BASH_REMATCH[3]:-22}" "${BASH_REMATCH[1]}" 2> /dev/null > "$CHAVE/known_hosts.nova" || true
+  [ -s "$CHAVE/known_hosts.nova" ] || { erro 'nenhum servidor SSH respondeu nesse endereço'; return 1; }
+  ssh-keygen -lf "$CHAVE/known_hosts.nova"
+}
+
+confiar() { mv "$CHAVE/known_hosts.nova" "$CHAVE/known_hosts"; }
+
 agora() {
+  anotar_destino
   disco || return 1
   # Disco de dados desmontado é uma pasta vazia: copiá-la apagaria o valor das cópias seguintes.
   [ -f "$DADOS/$MARCA" ] || { erro "$DADOS não é a pasta da nuvem (disco desmontado?)"; return 1; }
   restic unlock --quiet || true # trava deixada por uma queda de energia; as em uso ficam
-  local rodada
+  local rodada inicio
+  inicio="$(date +%s)"
   rodada="$(date +%Y%m%d-%H%M%S)"
   # O banco primeiro. O que mudar nos arquivos até a cópia deles, a reconciliação da api acerta.
   restic backup --quiet --host conceito --tag "rodada=$rodada" \
@@ -48,6 +112,8 @@ agora() {
   # Código 3: algum arquivo não pôde ser lido. A cópia existe, mas não está completa.
   restic backup --quiet --host conceito --tag "rodada=$rodada" --exclude "$DADOS/.tmp" "$DADOS" /config ||
     { erro 'a cópia dos arquivos falhou ou ficou incompleta'; return 1; }
+  # Só o que chegou antes do início está garantido na cópia: é o que o app do celular confere.
+  echo "$inicio" > "$ESTADO/inicio.novo" && mv "$ESTADO/inicio.novo" "$ESTADO/inicio"
   feito backup
   log "feito ($rodada)"
   restic forget --quiet --host conceito --group-by host,paths \
@@ -149,7 +215,7 @@ estado() {
   local ruim=0 nome limite
   for nome in backup:26 conferencia:192 teste:792; do
     limite="${nome#*:}" nome="${nome%:*}"
-    if [ ! -f "$ESTADO/$nome" ]; then
+    if [ "$(cat "$ESTADO/$nome" 2> /dev/null || echo 0)" = 0 ]; then
       echo "$nome: nunca"
       [ "$nome" != backup ] || ruim=1
     else
@@ -173,6 +239,7 @@ rotina() {
 
 agenda() {
   trap 'exit 0' TERM INT
+  anotar_destino
   log "todo dia às $HORA"
   while :; do
     local agora_s alvo espera
@@ -196,7 +263,7 @@ agenda() {
 
 mkdir -p "$ESTADO"
 case "${1:-agenda}" in
-  agenda | iniciar | agora | conferir | testar | restaurar | estado) "${1:-agenda}" ;;
+  agenda | iniciar | agora | conferir | testar | restaurar | estado | chave | identidade | confiar) "${1:-agenda}" ;;
   mostrar-env) mostrar_env ;;
   *) sed -n '2,/^set /p' "$0" | grep '^#'; exit 2 ;;
 esac

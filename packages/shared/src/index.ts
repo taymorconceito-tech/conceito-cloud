@@ -56,6 +56,21 @@ export interface UsoDoDisco {
   alerta: boolean;
 }
 
+/** Datas em ISO; nulas se nunca houve. */
+export interface SituacaoDoBackup {
+  ligado: boolean;
+  destino: 'disco' | 'servidor' | null;
+  /** Do último que deu certo. O que foi enviado antes do início está nele. */
+  inicio: string | null;
+  fim: string | null;
+  /** A última tentativa não deu certo. */
+  falhou: boolean;
+  /** Ligado e feito há menos de 48 horas. */
+  emDia: boolean;
+  /** O relógio do servidor. */
+  agora: string;
+}
+
 export interface Item {
   id: string;
   /** Nulo na raiz do espaço. */

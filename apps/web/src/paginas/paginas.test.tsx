@@ -183,6 +183,7 @@ it('a senha de app aparece uma vez só', async () => {
     'GET /links': [],
     'GET /auth/sessoes': [],
     'GET /disco': { total: 100, livre: 5, alerta: true },
+    'GET /backup': { ligado: true, destino: 'servidor', fim: '2026-12-01T00:00:00Z', emDia: false },
     'POST /auth/senhas-app': {
       id: 's1',
       nome: 'PC',
@@ -194,6 +195,7 @@ it('a senha de app aparece uma vez só', async () => {
   });
   abrir('/configuracoes');
   expect(await screen.findByText(/quase cheio/)).toBeTruthy();
+  expect(await screen.findByText(/em outro servidor.*problema com o backup/)).toBeTruthy();
   await userEvent.type(screen.getByLabelText('Nome do aparelho'), 'PC');
   await userEvent.click(screen.getByRole('button', { name: 'Criar senha' }));
   expect(await screen.findByText('abcd-segredo')).toBeTruthy();
@@ -249,6 +251,7 @@ it('cancela um link ativo', async () => {
     'GET /auth/senhas-app': [],
     'GET /auth/sessoes': [],
     'GET /disco': { total: 100, livre: 50, alerta: false },
+    'GET /backup': { ligado: false },
     'GET /links': () => ativos,
     'DELETE /links/l1': () => {
       ativos = [];
@@ -258,4 +261,5 @@ it('cancela um link ativo', async () => {
   abrir('/configuracoes');
   await userEvent.click(await screen.findByRole('button', { name: 'Cancelar o link de a.pdf' }));
   expect(await screen.findByText(/^Nenhum\. Para criar um/)).toBeTruthy();
+  expect(screen.getByText(/^Backup desligado/)).toBeTruthy();
 });

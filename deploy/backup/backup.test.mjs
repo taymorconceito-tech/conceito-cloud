@@ -24,7 +24,7 @@ function backup(comando, { dados = 'dados', banco = 'conceito', disco = 'disco',
   // prettier-ignore
   const r = spawnSync('docker', ['run', '--rm', '--network', nome,
     '--cap-drop', 'ALL', ...['CHOWN', 'DAC_OVERRIDE', 'FOWNER', 'SETUID', 'SETGID', 'KILL'].flatMap((c) => ['--cap-add', c]),
-    '-v', `${dir}/${dados}:/dados`, '-v', `${dir}/${disco}:/backup`, '-v', `${dir}/estado:/estado`,
+    '-v', `${dir}/${dados}:/dados`, '-v', `${dir}/${disco}:/backup`, '-v', `${dir}/estado:/estado`, '-v', `${dir}/chave:/chave`,
     '-v', `${dir}/env:/config/.env:ro`, '-e', 'RESTIC_PASSWORD=segredo', '-e', 'PGHOST=db', '-e', 'PGUSER=conceito',
     '-e', 'PGPASSWORD=x', '-e', `PGDATABASE=${banco}`, ...env.flatMap((e) => ['-e', e]), IMAGEM, comando],
     { encoding: 'utf8' });
@@ -75,7 +75,7 @@ before(async () => {
   const v = no('com versão', null, 'dois');
   linhas.push(`INSERT INTO versions VALUES ('${v}', 1, '${sha('um')}', 2, '.versoes/${v}/1')`);
   sql(linhas.join(';'));
-  shell(`cd /t; mkdir -p dados/.tmp "dados/arquivos/empresa/Ação & cia" dados/.versoes/${v} disco outro estado novo vazia
+  shell(`cd /t; mkdir -p dados/.tmp "dados/arquivos/empresa/Ação & cia" dados/.versoes/${v} disco outro estado novo vazia chave
     touch dados/.conceito-cloud dados/arquivos/empresa/vazio dados/.tmp/pedaco; echo SEGREDO=1 > env
     for i in $(seq 0 19); do printf 'conteúdo %s' $i > "dados/arquivos/empresa/Ação & cia/arquivo $i ã.txt"; done
     printf dois > "dados/arquivos/empresa/com versão"; printf um > dados/.versoes/${v}/1
@@ -83,7 +83,7 @@ before(async () => {
 });
 
 after(() => {
-  spawnSync('docker', ['rm', '-f', nome]);
+  spawnSync('docker', ['rm', '-f', nome, `${nome}-ssh`]);
   spawnSync('docker', ['network', 'rm', nome]);
   if (dir) shell('rm -rf /t/* /t/.[!.]*');
 });
@@ -104,6 +104,7 @@ test('faz o backup, confere e prova que restaura', () => {
   certo(r);
   assert.match(r.saida, /23 de 23 arquivos conferem/);
   certo(backup('estado'));
+  assert.ok(Number(shell('cat /t/estado/inicio')) <= Number(shell('cat /t/estado/backup')));
   assert.equal(backup('mostrar-env').saida, 'SEGREDO=1\n');
   falha(backup('agora', { env: ['RESTIC_PASSWORD=errada'] }), /falhou/);
 });
@@ -124,6 +125,65 @@ test('restaura do zero, com donos e datas, e só no que está vazio', () => {
   const geracao = 'SELECT geracao FROM nuvem';
   assert.match(sql(geracao, 'outro'), /^[0-9a-f-]{36}$/);
   assert.notEqual(sql(geracao, 'outro'), sql(geracao));
+});
+
+test('em outro servidor, só com a chave aceita e a identidade conferida', async () => {
+  docker(
+    'build',
+    '-q',
+    '-t',
+    'conceito-ssh-teste',
+    '-f',
+    join(import.meta.dirname, '../ssh/Dockerfile.teste'),
+    join(import.meta.dirname, '../ssh'),
+  );
+  const ssh = `${nome}-ssh`;
+  const ligarSsh = async () => {
+    // prettier-ignore
+    docker('run', '-d', '--rm', '--name', ssh, '--network', nome, '--network-alias', 'copias', 'conceito-ssh-teste');
+    for (let i = 0; spawnSync('docker', ['exec', ssh, 'pgrep', '-x', 'sshd']).status !== 0; i++) {
+      assert.ok(i < 50, 'o SSH não subiu');
+      await esperar(100);
+    }
+  };
+  const aceitar = (linha) =>
+    docker(
+      'exec',
+      '-u',
+      'admin',
+      ssh,
+      'sh',
+      '-ec',
+      `mkdir -p -m 700 ~/.ssh; echo '${linha}' > ~/.ssh/authorized_keys`,
+    );
+  const la = { env: ['RESTIC_REPOSITORY=sftp://admin@copias:22/conceito-backup'] };
+  await ligarSsh();
+
+  falha(backup('iniciar', la), /não consegui falar/); // identidade desconhecida
+  assert.match(backup('identidade', la).saida, /SHA256:/);
+  certo(backup('confiar', la));
+  const chave = backup('chave', la).saida.trim();
+  assert.equal(backup('chave', la).saida.trim(), chave);
+  falha(backup('iniciar', la), /não consegui falar/); // chave ainda não aceita
+  aceitar(`restrict,command="internal-sftp" ${chave}`);
+  falha(backup('agora', la), /não há repositório/);
+  falha(backup('estado', la), /backup: nunca/); // o que se sabia era do disco
+
+  certo(backup('iniciar', la));
+  certo(backup('iniciar', la));
+  falha(backup('iniciar', { env: [...la.env, 'RESTIC_PASSWORD=outra'] }), /outra senha/);
+  certo(backup('agora', la));
+  certo(backup('conferir', la));
+  assert.match(backup('testar', la).saida, /23 de 23 arquivos conferem/);
+  certo(backup('estado', la));
+
+  // Outra máquina respondendo no mesmo endereço não recebe nada.
+  docker('rm', '-f', ssh);
+  await ligarSsh();
+  docker('exec', ssh, 'sh', '-c', 'rm /etc/ssh/ssh_host_*; ssh-keygen -A; pkill -HUP -o -x sshd');
+  await esperar(500);
+  aceitar(chave);
+  falha(backup('agora', la), /não consegui falar/);
 });
 
 test('o teste de restauração acusa arquivos que não batem com o banco', () => {

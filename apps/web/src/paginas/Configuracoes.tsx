@@ -3,6 +3,7 @@ import type {
   SenhaAppCriada,
   SenhaAppResumo,
   SessaoResumo,
+  SituacaoDoBackup,
   UsoDoDisco,
 } from '@conceito/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,6 +29,10 @@ export function Configuracoes() {
   });
   const links = useQuery({ queryKey: ['links'], queryFn: () => api<LinkResumo[]>('/links') });
   const disco = useQuery({ queryKey: ['disco'], queryFn: () => api<UsoDoDisco>('/disco') });
+  const backup = useQuery({
+    queryKey: ['backup'],
+    queryFn: () => api<SituacaoDoBackup>('/backup'),
+  });
   const [nova, setNova] = useState<SenhaAppCriada | null>(null);
 
   const recarregar = (chave: string) => void consultas.invalidateQueries({ queryKey: [chave] });
@@ -59,6 +64,7 @@ export function Configuracoes() {
             {disco.data.alerta && '. O disco está quase cheio: esvazie a lixeira ou troque o disco'}
           </p>
         )}
+        {backup.data && <Backup b={backup.data} />}
       </section>
 
       <section>
@@ -180,5 +186,27 @@ export function Configuracoes() {
         </Dialogo>
       )}
     </div>
+  );
+}
+
+function Backup({ b }: { b: SituacaoDoBackup }) {
+  if (!b.ligado) {
+    return (
+      <p className="mt-2 text-sm">
+        Backup desligado: se o disco do servidor quebrar, os arquivos se perdem. Quem cuida do
+        servidor liga com <code>bash scripts/configurar-backup.sh</code>.
+      </p>
+    );
+  }
+  const onde = b.destino === 'servidor' ? ' em outro servidor' : b.destino ? ' em outro disco' : '';
+  const ultimo = b.fim
+    ? `Último backup${onde}: ${dataHora(b.fim)}`
+    : 'Backup ligado, ainda sem a primeira cópia';
+  const problema = b.falhou || (b.fim !== null && !b.emDia);
+  return (
+    <p className={`mt-2 text-sm ${problema ? 'text-perigo font-medium' : ''}`}>
+      {ultimo}
+      {problema && '. Há um problema com o backup: avise quem cuida do servidor'}
+    </p>
   );
 }

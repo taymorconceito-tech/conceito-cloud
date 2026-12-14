@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import cloud.conceito.motor.Chave
 import cloud.conceito.motor.Quando
+import cloud.conceito.motor.RegraDeLimpeza
 import cloud.conceito.motor.Regras
 import cloud.conceito.motor.Tunel
 import java.security.KeyStore
@@ -40,6 +41,10 @@ class Cofre(ctx: Context) {
     var regras: Regras
         get() = Regras(Quando.entries.find { it.name == p.getString("quando", null) } ?: Quando.PARADO, p.getBoolean("soWifi", true))
         set(r) = p.edit().putString("quando", r.quando.name).putBoolean("soWifi", r.soWifi).apply()
+
+    var limpeza: RegraDeLimpeza
+        get() = RegraDeLimpeza(p.getInt("limpezaMeses", 0).takeIf { it > 0 }, p.getBoolean("limpezaBackup", true))
+        set(r) = p.edit().putInt("limpezaMeses", r.meses ?: 0).putBoolean("limpezaBackup", r.exigirBackup).apply()
 
     /** Por que o envio automático parou até a pessoa agir. */
     var bloqueio: String?

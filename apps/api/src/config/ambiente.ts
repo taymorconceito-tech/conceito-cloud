@@ -24,6 +24,10 @@ const esquema = z.object({
   VERSOES_MAX: z.coerce.number().int().min(1).default(10),
   VERSOES_DIAS: z.coerce.number().int().min(1).default(30),
   LIXEIRA_DIAS: z.coerce.number().int().min(1).default(30),
+  /** Onde o serviço de backup anota o que fez. Vazio: não há backup. */
+  BACKUP_ESTADO: z.string().startsWith('/').optional(),
+  /** Os serviços opcionais ligados (COMPOSE_PROFILES), como "tailscale,backup". */
+  PERFIS: z.string().default(''),
 });
 
 export type Ambiente = z.infer<typeof esquema>;

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { comoErro, ponte, type LinhaDoHistorico } from './ponte';
+import { comoErro, ponte, type DadosDoHistorico } from './ponte';
 
 export function Historico({ aoFechar }: { aoFechar: () => void }) {
-  const [dados, setDados] = useState<{ enviados: LinhaDoHistorico[]; erros: LinhaDoHistorico[] }>();
+  const [dados, setDados] = useState<DadosDoHistorico>();
   const [erro, setErro] = useState('');
   useEffect(() => {
     ponte.historico().then(setDados, (e) => setErro(comoErro(e).message));
@@ -41,6 +41,23 @@ export function Historico({ aoFechar }: { aoFechar: () => void }) {
           </li>
         ))}
       </ul>
+      {dados && dados.liberados.length > 0 && (
+        <>
+          <h2 className="font-semibold">Apagados do celular (estão na nuvem)</h2>
+          <ul className="flex flex-col gap-2">
+            {dados.liberados.map((l, i) => (
+              <li key={i} className="break-all">
+                {l.caminho}
+                {l.liberadoEm && (
+                  <span className="text-suave block text-sm">
+                    {new Date(l.liberadoEm).toLocaleString('pt-BR')}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

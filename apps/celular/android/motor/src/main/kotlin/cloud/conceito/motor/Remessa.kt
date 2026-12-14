@@ -24,7 +24,7 @@ class Remessa(
     private val listagens = HashMap<Local, MutableMap<String, Item>>()
 
     fun rodar(): Resultado {
-        conferirGeracao()
+        conferirGeracao(nuvem, registro)
         var enviados = 0
         var jaEstavam = 0
         var erros = 0
@@ -53,18 +53,12 @@ class Remessa(
         return Resultado(enviados, jaEstavam, erros)
     }
 
-    private fun conferirGeracao() {
-        val atual = nuvem.geracao()
-        if (registro.geracao != null && registro.geracao != atual) registro.esquecerEnviados()
-        registro.geracao = atual
-    }
-
     /** `true` se enviou; `false` se a nuvem já tinha este conteúdo. */
     private fun enviar(pasta: Pasta, anterior: Arquivo, faltam: Int): Boolean {
         val f = File(pasta.caminho, anterior.caminho)
         val mudou = f.length() != anterior.tamanho || f.lastModified() != anterior.mtime
         var a = if (mudou) throw ArquivoMudou("o arquivo mudou") else anterior
-        val sha = a.sha256ParaContinuar() ?: somar(f)
+        val sha = a.sha256ParaContinuar() ?: somar(f, seguir)
         // Só a data mudou: o conteúdo já está lá.
         if (a.etag == sha && a.itemId != null) {
             registro.gravar(a.copy(estado = Estado.ENVIADO, sha256 = sha, erro = null, envio = null))
@@ -157,26 +151,6 @@ class Remessa(
         }
         return local
     }
-
-    private fun somar(f: File): String {
-        val soma = MessageDigest.getInstance("SHA-256")
-        try {
-            f.inputStream().use { entrada ->
-                val buffer = ByteArray(256 shl 10)
-                while (true) {
-                    if (!seguir()) throw Interrompido()
-                    val n = entrada.read(buffer)
-                    if (n < 0) break
-                    soma.update(buffer, 0, n)
-                }
-            }
-        } catch (e: Interrompido) {
-            throw e
-        } catch (_: IOException) {
-            throw ArquivoMudou("não consegui ler o arquivo")
-        }
-        return soma.digest().joinToString("") { "%02x".format(it) }
-    }
 }
 
 /** Com um envio pela metade, o hash já foi calculado para este mesmo tamanho e data. */
@@ -204,11 +178,41 @@ fun procurar(pasta: Pasta, registro: Registro, agora: Long): List<Arquivo> {
             if (igual && antes!!.estado == Estado.ENVIADO) continue
             pendentes += when {
                 antes == null -> registro.gravar(Arquivo(0, pasta.id, prefixo + f.name, tamanho, mtime))
-                igual -> antes!!
-                else -> registro.gravar(antes!!.copy(tamanho = tamanho, mtime = mtime, estado = Estado.PENDENTE, sha256 = null, erro = null, envio = null))
+                // Voltou ao celular depois da limpeza: a nuvem é conferida de novo, e o prazo recomeça.
+                antes.estado == Estado.LIBERADO -> registro.gravar(Arquivo(antes.id, pasta.id, antes.caminho, tamanho, mtime))
+                igual -> antes
+                else -> registro.gravar(antes.copy(tamanho = tamanho, mtime = mtime, estado = Estado.PENDENTE, sha256 = null, erro = null, envio = null))
             }
         }
     }
     olhar(raiz, "")
     return pendentes.sortedBy { it.mtime }
+}
+
+/** Se a nuvem foi restaurada de um backup, o que se sabia dela não vale mais. */
+internal fun conferirGeracao(nuvem: Nuvem, registro: Registro) {
+    val atual = nuvem.geracao()
+    if (registro.geracao != null && registro.geracao != atual) registro.esquecerEnviados()
+    registro.geracao = atual
+}
+
+/** O SHA-256 do arquivo. Pode demorar num vídeo grande, e por isso também pode parar. */
+internal fun somar(f: File, seguir: () -> Boolean): String {
+    val soma = MessageDigest.getInstance("SHA-256")
+    try {
+        f.inputStream().use { entrada ->
+            val buffer = ByteArray(256 shl 10)
+            while (true) {
+                if (!seguir()) throw Interrompido()
+                val n = entrada.read(buffer)
+                if (n < 0) break
+                soma.update(buffer, 0, n)
+            }
+        }
+    } catch (e: Interrompido) {
+        throw e
+    } catch (_: IOException) {
+        throw ArquivoMudou("não consegui ler o arquivo")
+    }
+    return soma.digest().joinToString("") { "%02x".format(it) }
 }

@@ -22,7 +22,9 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import cloud.conceito.motor.Andamento
 import cloud.conceito.motor.Interrompido
+import cloud.conceito.motor.Limpeza
 import cloud.conceito.motor.NaoAutorizado
+import cloud.conceito.motor.Nuvem
 import cloud.conceito.motor.PARADO_DEPOIS_DE_MS
 import cloud.conceito.motor.Quando
 import cloud.conceito.motor.Recusa
@@ -38,12 +40,17 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
     private val cofre = Cofre(ctx)
     private val banco = Banco.de(ctx)
     private val pedido = inputData.getBoolean(PEDIDO, false)
+    /** A pessoa pediu para apagar do celular tudo o que já está na nuvem. Esta rodada não envia nada. */
+    private val limpar = inputData.getBoolean(LIMPAR, false)
     private val dadosMoveis = inputData.getBoolean(DADOS_MOVEIS, false)
 
     override fun doWork(): Result {
         // Duas rodadas não podem mexer no mesmo arquivo ao mesmo tempo. A pedida espera: com a pessoa
         // usando o celular, a automática para sozinha.
-        if (!(if (pedido) uma.tryLock(60, TimeUnit.SECONDS) else uma.tryLock())) return Result.success()
+        if (!(if (pedido) uma.tryLock(60, TimeUnit.SECONDS) else uma.tryLock())) {
+            if (limpar) situacaoDaLimpeza("um envio está em andamento. Tente de novo quando ele terminar")
+            return Result.success()
+        }
         try {
             val conta = cofre.conta ?: return Result.success()
             if (cofre.bloqueio != null || banco.pastas().isEmpty()) return Result.success()
@@ -53,10 +60,18 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
                 return Result.success()
             }
             segurar()
+            if (limpar) {
+                Ligacao.abrir(cofre, conta).use { limparCom(it.nuvem, 0) }
+                return Result.success()
+            }
             situacao("enviando")
             Ligacao.abrir(cofre, conta).use { l ->
                 val r = Remessa(l.nuvem, banco, seguir = ::podeSeguir, aoAndar = { andamento = it }).rodar()
                 situacao(if (r.erros == 0) "em dia" else "${r.erros} com erro")
+                // Uma vez por dia basta: o prazo é de meses.
+                val meses = cofre.limpeza.meses
+                val ultima = banco.valor("limpeza_em")?.toLongOrNull() ?: 0
+                if (meses != null && System.currentTimeMillis() - ultima !in 0..DIA_MS) limparCom(l.nuvem, meses)
             }
         } catch (_: Interrompido) {
             situacao(motivo() ?: "continua na próxima vez")
@@ -76,6 +91,22 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
             uma.unlock()
         }
         return Result.success()
+    }
+
+    private fun limparCom(nuvem: Nuvem, meses: Int) {
+        val r = Limpeza(nuvem, banco, cofre.limpeza.exigirBackup, ::podeSeguir).rodar(meses)
+        val feito = when (r.apagados) {
+            0 -> "nada foi apagado"
+            1 -> "1 arquivo apagado do celular"
+            else -> "${r.apagados} arquivos apagados do celular"
+        }
+        val resto = r.motivo ?: if (r.mantidos > 0) "${r.mantidos} ficaram, porque não deu para confirmar a cópia" else null
+        situacaoDaLimpeza(if (resto == null) feito else "$feito: $resto")
+    }
+
+    private fun situacaoDaLimpeza(texto: String) {
+        banco.guardar("limpeza", texto)
+        banco.guardar("limpeza_em", System.currentTimeMillis().toString())
     }
 
     private fun motivo(): String? {
@@ -126,7 +157,7 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
         canais(applicationContext)
         return NotificationCompat.Builder(applicationContext, "envio")
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("Enviando para a nuvem")
+            .setContentTitle(if (limpar) "Liberando espaço no celular" else "Enviando para a nuvem")
             .setOngoing(true)
             .setContentIntent(abrir())
             .build()
@@ -135,6 +166,7 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
     private fun abrir() = PendingIntent.getActivity(applicationContext, 0, Intent(applicationContext, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
 
     private fun situacao(texto: String) {
+        if (limpar) return situacaoDaLimpeza(texto)
         banco.guardar("situacao", texto)
         banco.guardar("situacao_em", System.currentTimeMillis().toString())
     }
@@ -159,6 +191,8 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
 
     companion object {
         private const val PEDIDO = "pedido"
+        private const val LIMPAR = "limpar"
+        private const val DIA_MS = 24 * 3_600_000L
         private const val DADOS_MOVEIS = "dadosMoveis"
         private const val AVISO = 1
         private const val PROBLEMA = 2
@@ -178,6 +212,13 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
             val p = OneTimeWorkRequest.Builder(EnvioWorker::class.java).setConstraints(comRede)
                 .setInputData(workDataOf(PEDIDO to true, DADOS_MOVEIS to dadosMoveis)).build()
             WorkManager.getInstance(ctx).enqueueUniqueWork("envio-agora", ExistingWorkPolicy.REPLACE, p)
+        }
+
+        /** Conferir e apagar gasta poucos dados: não espera o Wi-Fi. */
+        fun limparAgora(ctx: Context) {
+            val p = OneTimeWorkRequest.Builder(EnvioWorker::class.java).setConstraints(comRede)
+                .setInputData(workDataOf(PEDIDO to true, LIMPAR to true, DADOS_MOVEIS to true)).build()
+            WorkManager.getInstance(ctx).enqueueUniqueWork("limpar-agora", ExistingWorkPolicy.REPLACE, p)
         }
 
         private fun canais(ctx: Context) {

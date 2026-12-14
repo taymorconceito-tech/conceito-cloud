@@ -42,7 +42,12 @@ services:
       EMERGENCIA_SENHA_HASH: ${EMERGENCIA_SENHA_HASH:-}
       LINKS_URL: ${LINKS_URL:-}
       LINK_MAX_DIAS: ${LINK_MAX_DIAS:-7}
-    volumes: ['${DATA_DIR:-./dados}:/dados']
+      BACKUP_ESTADO: /backup-estado
+      PERFIS: ${COMPOSE_PROFILES:-}
+    volumes:
+      - ${DATA_DIR:-./dados}:/dados
+      # Só para dizer quando foi o último backup.
+      - backup-estado:/backup-estado:ro
     depends_on: { db: { condition: service_healthy } }
     healthcheck:
       test: wget -qO- http://127.0.0.1:3000/health
@@ -123,7 +128,8 @@ services:
     logging: *log
     restart: unless-stopped
 
-  # Cópia diária, cifrada, no disco USB (deploy/backup). Os dados entram só para leitura.
+  # Cópia diária, cifrada, em outro disco ou em outro servidor (deploy/backup). Opcional: quem liga,
+  # troca e desliga é scripts/configurar-backup.sh. Os dados entram só para leitura.
   backup:
     build: deploy/backup
     profiles: [backup]
@@ -132,6 +138,7 @@ services:
       TZ: ${TZ:-America/Sao_Paulo}
       HORA: ${BACKUP_HORA:-03:00}
       RESTIC_PASSWORD: ${BACKUP_SENHA:-}
+      RESTIC_REPOSITORY: ${BACKUP_SERVIDOR:-/backup/conceito}
       PGHOST: db
       PGUSER: ${POSTGRES_USER:-conceito}
       PGPASSWORD: ${POSTGRES_PASSWORD:?rode bash scripts/gerar-segredos.sh}
@@ -140,6 +147,8 @@ services:
       - ${DATA_DIR:-./dados}:/dados:ro
       - ./.env:/config/.env:ro
       - backup-estado:/estado
+      # A chave do SSH, quando o backup vai para outro servidor.
+      - backup-chave:/chave
       # Se a pasta não existir, falha em vez de criar uma no disco do próprio servidor.
       - type: bind
         source: ${BACKUP_DIR:-/mnt/backup}
@@ -179,3 +188,4 @@ volumes:
   tailscale-estado:
   tailscale-socket:
   backup-estado:
+  backup-chave:

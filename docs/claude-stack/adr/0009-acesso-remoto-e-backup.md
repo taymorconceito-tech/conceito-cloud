@@ -1,6 +1,6 @@
 # 0009. Acesso remoto pelo Tailscale, links por Funnel sob demanda, backup com restic
 
-Status: aceita | Data: 2026-12-11
+Status: aceita | Data: 2026-12-11 | Atualizada em 2026-12-14: destino do backup configurável
 
 ## Contexto
 
@@ -46,6 +46,7 @@ O servidor roda num mini PC (ADR 0004) e precisa ser acessado de qualquer lugar 
   - `DATA_DIR` (arquivos, `.versoes`, `.lixeira`);
   - o `.env` (cifrado no repositório do restic).
 - Destino: **disco USB externo** no mini PC. Um segundo destino fora de casa pode ser acrescentado depois, sem mudar nada.
+- **Atualização de 2026-12-14:** o backup é opcional e o destino é configurável por `scripts/configurar-backup.sh`: outro disco, **ou** outro servidor por SSH (SFTP do restic), **ou** nenhum. Um destino por vez. No outro servidor, a chave só permite gravar arquivos (`internal-sftp`), e a identidade dele é conferida na primeira vez. Quem tiver essa chave ainda pode apagar as cópias: contra um invasor no servidor da nuvem, só uma cópia desconectada protege.
 - Retenção: 7 diários, 4 semanais, 12 mensais.
 - `restic check` semanal e um script `scripts/testar-restauracao` que restaura num diretório limpo e compara hashes. Ele roda mensalmente e deixa o resultado num log.
 - A senha do repositório restic fica no `.env` **e** anotada fora do mini PC (no gerenciador de senhas de vocês). Sem ela o backup é inútil.

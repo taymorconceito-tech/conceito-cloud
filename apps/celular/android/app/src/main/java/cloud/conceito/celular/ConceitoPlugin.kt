@@ -17,6 +17,7 @@ import cloud.conceito.motor.NaoAutorizado
 import cloud.conceito.motor.Pasta
 import cloud.conceito.motor.Quando
 import cloud.conceito.motor.Recusa
+import cloud.conceito.motor.RegraDeLimpeza
 import cloud.conceito.motor.Regras
 import cloud.conceito.motor.Tunel
 import cloud.conceito.motor.entrarPeloNavegador
@@ -72,6 +73,10 @@ class ConceitoPlugin : Plugin() {
             put("bloqueio", cofre.bloqueio)
             put("regras", JSObject().put("quando", r.quando.name.lowercase()).put("soWifi", r.soWifi))
             put("permissoes", permissoes())
+            val l = cofre.limpeza
+            put("limpeza", JSObject().put("meses", l.meses).put("exigirBackup", l.exigirBackup).put("situacao", banco.valor("limpeza")).put("situacaoEm", banco.valor("limpeza_em")?.toLongOrNull()))
+            put("liberados", banco.contar(Estado.LIBERADO))
+            put("bytesEnviados", banco.tamanho(Estado.ENVIADO))
             put("wifi", comoEsta(context).wifi)
             put("pastas", JSArray(banco.pastas().map { JSObject().put("id", it.id).put("caminho", curto(it.caminho)).put("destino", it.destino).put("subpastas", it.subpastas) }))
             put("enviados", banco.contar(Estado.ENVIADO))
@@ -140,7 +145,10 @@ class ConceitoPlugin : Plugin() {
         val antes = banco.valor("pessoal")
         val pessoal = espacos.first { it.tipo == "pessoal" }.id
         // O id do espaço pessoal diz de quem é a conta, e em que nuvem, mesmo por outro endereço.
-        if (antes != null && antes != pessoal) banco.limpar()
+        if (antes != null && antes != pessoal) {
+            banco.limpar()
+            cofre.limpeza = RegraDeLimpeza() // cada conta decide se quer apagar
+        }
         banco.guardar("pessoal", pessoal)
         cofre.conta = Conta(modo, servidor, quem.email, acesso.senha)
         cofre.bloqueio = null
@@ -216,10 +224,30 @@ class ConceitoPlugin : Plugin() {
         null
     }
 
+    // ---------- limpeza ----------
+
+    @PluginMethod
+    fun definirLimpeza(call: PluginCall) = fazer(call) {
+        val meses = call.getInt("meses")
+        if (meses != null && meses !in 1..60) throw Falha("dados", "Prazo inválido")
+        cofre.limpeza = RegraDeLimpeza(meses, call.getBoolean("exigirBackup", true) != false)
+        null
+    }
+
+    /** Apaga do celular tudo o que já está na nuvem. A frase digitada é conferida aqui também. */
+    @PluginMethod
+    fun limparAgora(call: PluginCall) = fazer(call) {
+        if (!call.texto("confirmacao").equals(FRASE, true)) throw Falha("dados", "Digite \"$FRASE\" para confirmar")
+        banco.guardar("limpeza", "conferindo cada arquivo antes de apagar")
+        banco.guardar("limpeza_em", System.currentTimeMillis().toString())
+        EnvioWorker.limparAgora(context)
+        null
+    }
+
     @PluginMethod
     fun historico(call: PluginCall) = fazer(call) {
-        fun lista(l: List<Arquivo>) = JSArray(l.map { JSObject().put("caminho", it.caminho).put("enviadoEm", it.enviadoEm).put("erro", it.erro) })
-        JSObject().put("enviados", lista(banco.recentes(Estado.ENVIADO, 100))).put("erros", lista(banco.recentes(Estado.ERRO, 100)))
+        fun lista(l: List<Arquivo>) = JSArray(l.map { JSObject().put("caminho", it.caminho).put("enviadoEm", it.enviadoEm).put("liberadoEm", it.liberadoEm).put("erro", it.erro) })
+        JSObject().put("enviados", lista(banco.recentes(Estado.ENVIADO, 100))).put("erros", lista(banco.recentes(Estado.ERRO, 100))).put("liberados", lista(banco.recentes(Estado.LIBERADO, 100)))
     }
 
     // ---------- permissões ----------
@@ -227,7 +255,7 @@ class ConceitoPlugin : Plugin() {
     private fun tem(permissao: String) = context.checkSelfPermission(permissao) == PackageManager.PERMISSION_GRANTED
 
     private fun permissoes() = JSObject()
-        .put("arquivos", if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else tem(Manifest.permission.READ_EXTERNAL_STORAGE))
+        .put("arquivos", if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else tem(Manifest.permission.WRITE_EXTERNAL_STORAGE))
         .put("localizacao", Build.VERSION.SDK_INT < 29 || tem(Manifest.permission.ACCESS_MEDIA_LOCATION))
         .put("avisos", Build.VERSION.SDK_INT < 33 || tem(Manifest.permission.POST_NOTIFICATIONS))
         .put("bateria", context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName))
@@ -239,7 +267,7 @@ class ConceitoPlugin : Plugin() {
         when (call.getString("qual")) {
             "arquivos" ->
                 if (Build.VERSION.SDK_INT >= 30) abrir(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, app))
-                else activity.requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), 1)
+                else activity.requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE), 1)
             "localizacao" ->
                 if (Build.VERSION.SDK_INT >= 33) activity.requestPermissions(arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.ACCESS_MEDIA_LOCATION), 2)
                 else if (Build.VERSION.SDK_INT >= 29) activity.requestPermissions(arrayOf(Manifest.permission.ACCESS_MEDIA_LOCATION), 2)
@@ -255,5 +283,10 @@ class ConceitoPlugin : Plugin() {
         } catch (_: ActivityNotFoundException) {
             activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
         }
+    }
+
+    private companion object {
+        /** A mesma de apps/celular/src/Limpeza.tsx. */
+        const val FRASE = "apagar do celular"
     }
 }

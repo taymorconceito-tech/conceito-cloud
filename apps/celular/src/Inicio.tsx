@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { EscolherPasta } from './EscolherPasta';
 import { Historico } from './Historico';
+import { Limpeza } from './Limpeza';
 import { comoErro, ponte, type EstadoDoApp, type Permissao, type Quando } from './ponte';
 
 const PERMISSOES: Record<Permissao, { nome: string; motivo: string }> = {
   arquivos: {
     nome: 'Acesso aos arquivos',
-    motivo: 'Para ler as pastas que você escolher. O app não apaga nem altera nada nelas.',
+    motivo: 'Para ler as pastas que você escolher. Só apaga algo nelas se você ligar a limpeza.',
   },
   localizacao: {
     nome: 'Localização nas fotos',
@@ -89,7 +90,8 @@ export function Inicio({
 
       <section className="cartao" aria-label="Envio">
         <p>
-          <strong>{estado.enviados}</strong> na nuvem, <strong>{estado.pendentes}</strong> na fila
+          <strong>{estado.enviados + estado.liberados}</strong> na nuvem,{' '}
+          <strong>{estado.pendentes}</strong> na fila
           {estado.erros > 0 && (
             <>
               , <strong className="text-perigo">{estado.erros}</strong> com erro
@@ -165,9 +167,6 @@ export function Inicio({
         >
           Incluir pasta
         </button>
-        <p className="text-suave text-sm">
-          O app só copia: nada é apagado do celular nem da nuvem.
-        </p>
       </section>
 
       <section className="cartao" aria-label="Regras">
@@ -198,6 +197,8 @@ export function Inicio({
           Só no Wi-Fi
         </label>
       </section>
+
+      <Limpeza estado={estado} fazer={fazer} />
 
       <section className="cartao" aria-label="Conta">
         <p className="break-all">

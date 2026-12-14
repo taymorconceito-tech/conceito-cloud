@@ -10,6 +10,7 @@ import type { Ambiente } from './config/ambiente.js';
 import { AMBIENTE, ConfiguracaoModule } from './config/configuracao.module.js';
 import { opcoesDeLog } from './config/logs.js';
 import { LinksModule } from './links/links.module.js';
+import { BackupController } from './saude/backup.controller.js';
 import { SaudeController } from './saude/saude.controller.js';
 import { WebdavModule } from './webdav/webdav.module.js';
 
@@ -26,7 +27,7 @@ import { WebdavModule } from './webdav/webdav.module.js';
     WebdavModule,
     LinksModule,
   ],
-  controllers: [SaudeController],
+  controllers: [SaudeController, BackupController],
   providers: [{ provide: APP_FILTER, useClass: FiltroDeErros }],
 })
 export class AppModule {}

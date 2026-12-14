@@ -15,6 +15,8 @@ object Servidor {
         Runtime.getRuntime().addShutdownHook(Thread { p.outputStream.close(); p.waitFor(10, TimeUnit.SECONDS) })
         JSONObject(p.inputStream.bufferedReader().readLine() ?: error("o servidor de teste não subiu"))
     }
+    /** Onde o serviço de backup anotaria o que fez. */
+    val estadoDoBackup get() = File(pronto.getString("estado"))
     val raizDoProjeto get() = raiz
     val url: String get() = pronto.getString("url")
     val email: String get() = pronto.getJSONArray("contas").getJSONObject(0).getString("usuario")
@@ -39,7 +41,7 @@ class Memoria(vararg pastas: Pasta) : Registro {
         return b
     }
     override fun esquecerEnviados() {
-        linhas.replaceAll { _, a -> a.copy(estado = Estado.PENDENTE, itemId = null, etag = null, enviadoEm = null) }
+        linhas.replaceAll { _, a -> if (a.estado == Estado.LIBERADO) a else a.copy(estado = Estado.PENDENTE, itemId = null, etag = null, enviadoEm = null) }
     }
     fun de(nome: String) = linhas.values.single { it.caminho == nome }
 }

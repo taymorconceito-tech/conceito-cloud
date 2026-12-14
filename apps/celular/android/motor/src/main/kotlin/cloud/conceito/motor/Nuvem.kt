@@ -4,6 +4,8 @@ import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.URI
+import java.time.Instant
+import java.time.format.DateTimeParseException
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 import okhttp3.Credentials
@@ -109,6 +111,26 @@ class Nuvem(
 
     /** Muda quando a nuvem é restaurada de um backup: o que se sabia dela não vale mais. */
     fun geracao(): String = ler { JSONObject(chamar("GET", "/changes?limite=1")).getString("geracao") }
+
+    /** Nulo: excluído, na lixeira ou fora do alcance desta conta. Sem conexão é exceção, e nunca nulo. */
+    fun item(id: String): Item? = seExistir { item(JSONObject(chamar("GET", "/itens/$id"))) }
+
+    /** Nulo: a nuvem é de uma versão que ainda não informa o backup. */
+    fun backup(): Backup? = seExistir {
+        val o = JSONObject(chamar("GET", "/backup"))
+        try {
+            val inicio = if (o.isNull("inicio")) null else Instant.parse(o.getString("inicio")).toEpochMilli()
+            Backup(o.getBoolean("emDia"), inicio, Instant.parse(o.getString("agora")).toEpochMilli())
+        } catch (e: DateTimeParseException) {
+            throw SemConexao("o endereço respondeu, mas não é a nuvem", e)
+        }
+    }
+
+    private fun <T> seExistir(fn: () -> T): T? = try {
+        ler(fn)
+    } catch (e: Recusa) {
+        if (e.status == 404) null else throw e
+    }
 
     /** A pasta inteira ou um erro, nunca uma parte: o que faltasse pareceria não existir. */
     fun listar(local: Local): List<Item> {

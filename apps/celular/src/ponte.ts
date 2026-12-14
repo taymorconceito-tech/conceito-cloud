@@ -21,6 +21,11 @@ export interface EstadoDoApp {
   enviados: number;
   pendentes: number;
   erros: number;
+  /** Já apagados do celular; estão só na nuvem. */
+  liberados: number;
+  bytesEnviados: number;
+  /** Sem `meses`, a limpeza automática está desligada. */
+  limpeza: { meses?: number; exigirBackup: boolean; situacao?: string; situacaoEm?: number };
   situacao?: string;
   situacaoEm?: number;
   andamento?: { nome: string; feito: number; total: number; faltam: number };
@@ -29,7 +34,14 @@ export interface EstadoDoApp {
 export interface LinhaDoHistorico {
   caminho: string;
   enviadoEm?: number;
+  liberadoEm?: number;
   erro?: string;
+}
+
+export interface DadosDoHistorico {
+  enviados: LinhaDoHistorico[];
+  erros: LinhaDoHistorico[];
+  liberados: LinhaDoHistorico[];
 }
 
 /** A parte nativa: android/app/src/main/java/cloud/conceito/celular/ConceitoPlugin.kt. */
@@ -54,7 +66,10 @@ export interface Ponte {
   esquecerPasta(d: { id: number }): Promise<void>;
   definirRegras(d: { quando: Quando; soWifi: boolean }): Promise<void>;
   enviarAgora(d: { dadosMoveis: boolean }): Promise<void>;
-  historico(): Promise<{ enviados: LinhaDoHistorico[]; erros: LinhaDoHistorico[] }>;
+  definirLimpeza(d: { meses?: number; exigirBackup: boolean }): Promise<void>;
+  /** Só apaga do celular, e só o que está conferido na nuvem. */
+  limparAgora(d: { confirmacao: string }): Promise<void>;
+  historico(): Promise<DadosDoHistorico>;
   pedirPermissao(d: { qual: Permissao }): Promise<void>;
 }
 

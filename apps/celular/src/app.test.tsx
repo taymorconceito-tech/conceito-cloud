@@ -17,6 +17,9 @@ const dentro: EstadoDoApp = {
   enviados: 3,
   pendentes: 2,
   erros: 0,
+  liberados: 1,
+  bytesEnviados: 3 * 1024 ** 2,
+  limpeza: { exigirBackup: true },
 };
 let estado: EstadoDoApp;
 
@@ -38,7 +41,9 @@ beforeEach(() => {
     esquecerPasta: vi.fn(async () => {}),
     definirRegras: vi.fn(async () => {}),
     enviarAgora: vi.fn(async () => {}),
-    historico: vi.fn(async () => ({ enviados: [], erros: [] })),
+    definirLimpeza: vi.fn(async () => {}),
+    limparAgora: vi.fn(async () => {}),
+    historico: vi.fn(async () => ({ enviados: [], erros: [], liberados: [] })),
     pedirPermissao: vi.fn(async () => {}),
   });
 });
@@ -139,4 +144,45 @@ test('mostra só as permissões que faltam e muda as regras', async () => {
   expect(screen.queryByText('Acesso aos arquivos')).toBeNull();
   await userEvent.selectOptions(screen.getByLabelText('Quando enviar'), 'carregando');
   expect(ponte.definirRegras).toHaveBeenCalledWith({ quando: 'carregando', soWifi: true });
+});
+
+test('a limpeza vem desligada, e ao ligar sugere 5 meses', async () => {
+  render(<App />);
+  expect(await screen.findByText(/^Desligado: o app só copia/)).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Apagar sozinho depois de um tempo' }));
+  expect((screen.getByLabelText('Quanto tempo depois do envio') as HTMLSelectElement).value).toBe(
+    '5',
+  );
+  expect(ponte.definirLimpeza).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Ligar a limpeza' }));
+  expect(ponte.definirLimpeza).toHaveBeenCalledWith({ meses: 5, exigirBackup: true });
+});
+
+test('com a limpeza ligada, dá para desligar e para dispensar o backup', async () => {
+  estado = { ...dentro, limpeza: { meses: 3, exigirBackup: true } };
+  render(<App />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Desligar a limpeza' }));
+  expect(ponte.definirLimpeza).toHaveBeenCalledWith({ meses: undefined, exigirBackup: true });
+  ponte.definirLimpeza.mockClear();
+  await userEvent.click(screen.getByLabelText(/Só apagar o que já está no backup/));
+  expect(ponte.definirLimpeza).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Apagar mesmo sem backup' }));
+  expect(ponte.definirLimpeza).toHaveBeenCalledWith({ meses: 3, exigirBackup: false });
+});
+
+test('para apagar tudo é preciso digitar a frase', async () => {
+  render(<App />);
+  const abrir = () =>
+    userEvent.click(screen.getByRole('button', { name: 'Apagar agora tudo o que já foi enviado' }));
+  await screen.findByText('DCIM/Camera');
+  await abrir();
+  await userEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  await abrir();
+  const botao = screen.getByRole('button', { name: 'Apagar do celular' }) as HTMLButtonElement;
+  await userEvent.type(screen.getByLabelText(/Para confirmar, digite/), 'apagar');
+  expect(botao.disabled).toBe(true);
+  await userEvent.type(screen.getByLabelText(/Para confirmar, digite/), ' do celular');
+  await userEvent.click(botao);
+  expect(ponte.limparAgora).toHaveBeenCalledWith({ confirmacao: 'apagar do celular' });
 });
