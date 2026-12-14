@@ -3,6 +3,10 @@
 @source '../../web/src/comum';
 
 @layer base {
+  html {
+    /* Um controle em foco não fica escondido atrás da barra. */
+    scroll-padding-top: calc(4rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+  }
   body {
     -webkit-tap-highlight-color: transparent;
     padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
@@ -23,7 +27,12 @@
     @apply flex min-h-14 w-full items-center gap-4 px-4 py-3 text-left;
   }
   .linha-toque {
-    @apply active:bg-realce disabled:opacity-50;
+    @apply active:bg-realce disabled:active:bg-transparent;
+  }
+  /* O detalhe diz por que está desativada: continua legível. */
+  .linha-toque:disabled .titulo-da-linha,
+  .linha-toque:disabled svg {
+    @apply opacity-50;
   }
   .linha-toque:focus-visible {
     outline-offset: -2px;
@@ -33,10 +42,13 @@
   }
   .chave::before {
     content: '';
-    @apply bg-suave absolute top-1/2 left-1 size-4 -translate-y-1/2 rounded-full transition-transform motion-reduce:transition-none;
+    /* transform à mão: o `translate` do Tailwind não existe antes do Chrome 104. */
+    transition: transform 0.15s;
+    @apply bg-suave absolute top-1 left-1 size-4 rounded-full motion-reduce:transition-none;
   }
   .chave:checked::before {
-    @apply bg-sobre-marca translate-x-5;
+    transform: translateX(1.25rem);
+    @apply bg-sobre-marca;
   }
   .botao {
     @apply bg-marca text-sobre-marca min-h-12 rounded-lg px-4 font-medium active:opacity-80 disabled:opacity-50;

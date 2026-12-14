@@ -23,7 +23,7 @@ const Miolo = ({ icone, titulo, detalhe, idDoDetalhe }: Texto & { idDoDetalhe?: 
   <>
     {icone && <span className="text-suave">{icone}</span>}
     <span className="min-w-0 flex-1">
-      <span className="block break-words">{titulo}</span>
+      <span className="titulo-da-linha block break-words">{titulo}</span>
       {detalhe && (
         <span id={idDoDetalhe} className="text-suave block text-sm break-words">
           {detalhe}

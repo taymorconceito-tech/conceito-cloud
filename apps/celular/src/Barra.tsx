@@ -14,7 +14,9 @@ export function Barra({
     <header className="barra">
       <div className="mx-auto flex min-h-14 max-w-xl items-center gap-1 px-1">
         {esquerda}
-        <h1 className={`min-w-0 flex-1 truncate text-xl font-semibold ${esquerda ? '' : 'pl-3'}`}>
+        <h1
+          className={`min-w-0 flex-1 py-2 text-xl leading-tight font-semibold break-words ${esquerda ? '' : 'pl-3'}`}
+        >
           {titulo}
         </h1>
         {direita}
