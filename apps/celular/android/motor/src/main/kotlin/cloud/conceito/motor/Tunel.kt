@@ -8,6 +8,7 @@ import com.jcraft.jsch.KeyPair
 import com.jcraft.jsch.Session
 import com.jcraft.jsch.UserInfo
 import java.io.ByteArrayOutputStream
+import java.net.UnknownHostException
 import java.security.MessageDigest
 import java.util.Base64
 
@@ -95,7 +96,20 @@ class Tunel private constructor(private val sessao: Session, val porta: Int, val
                 if (guarda.mudou) throw ServidorMudou()
                 guarda.vista?.let(aoVer)
                 if (e.message.orEmpty().startsWith("Auth ", true)) throw NaoAutorizado()
-                throw SemConexao("não consegui falar com o servidor por SSH em $destino", e)
+                throw SemConexao("não consegui falar com o servidor por SSH em $destino: ${motivo(e)}", e)
+            }
+        }
+
+        /** O que a pessoa pode conferir; o texto técnico só quando não se sabe o que é. */
+        private fun motivo(e: JSchException): String {
+            val causas = generateSequence<Throwable>(e) { it.cause }.take(5).toList()
+            val texto = causas.joinToString(" / ") { it.message ?: it.javaClass.simpleName }
+            return when {
+                causas.any { it is UnknownHostException } -> "esse endereço não existe. Confira se está escrito certo"
+                texto.contains("refused", true) -> "o servidor está ligado, mas não aceita SSH nessa porta"
+                texto.contains("timeout", true) || texto.contains("timed out", true) || texto.contains("unreachable", true) || texto.contains("No route", true) ->
+                    "o celular não chegou até ele. Confira se está no Wi-Fi da mesma rede e sem VPN"
+                else -> texto
             }
         }
 
