@@ -79,9 +79,13 @@ export function Entrar({
       <button className="botao" disabled={Boolean(ocupado)}>
         {ocupado ? 'Conectando…' : comSenha ? 'Entrar' : 'Entrar com o Google'}
       </button>
-      {ocupado === 'google' ? (
+      {ocupado === 'google' || (ocupado && modo === 'tailscale') ? (
         <>
-          <p className="text-suave text-sm">Continue no navegador que vai se abrir.</p>
+          <p className="text-suave text-sm">
+            Continue no navegador que vai se abrir.
+            {modo === 'tailscale' &&
+              ' Se ele pedir primeiro a conta do Tailscale, entre e volte para cá: o login do Google abre em seguida.'}
+          </p>
           <button type="button" className="botao-leve" onClick={() => void ponte.cancelarEntrada()}>
             Cancelar
           </button>

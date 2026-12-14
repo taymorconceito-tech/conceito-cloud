@@ -268,6 +268,17 @@ test('troca de SSH para https sem sair da conta', async () => {
   expect(ponte.sair).not.toHaveBeenCalled();
 });
 
+test('troca para o Tailscale, que roda dentro do app', async () => {
+  render(<App />);
+  await clicar('Configurações');
+  await clicar(/^Por SSH/);
+  await userEvent.click(screen.getByLabelText('Pelo Tailscale, de qualquer lugar'));
+  expect(screen.getByText(/Não precisa do app do Tailscale/)).toBeTruthy();
+  await userEvent.type(screen.getByLabelText('Nome do servidor no Tailscale'), 'casa');
+  await clicar('Testar e salvar');
+  expect(ponte.definirConexao).toHaveBeenLastCalledWith({ modo: 'tailscale', servidor: 'casa' });
+});
+
 test('num servidor novo mostra o comando, e voltar no meio do teste desiste da troca', async () => {
   render(<App />);
   await clicar('Configurações');

@@ -40,6 +40,8 @@ android {
 
 dependencies {
     implementation project(':motor')
+    // Gerado por apps/celular/tailnet/gerar.sh.
+    implementation files('libs/tailnet.aar')
     implementation "androidx.appcompat:appcompat:$rootProject.ext.androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$rootProject.ext.androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$rootProject.ext.coreSplashScreenVersion"

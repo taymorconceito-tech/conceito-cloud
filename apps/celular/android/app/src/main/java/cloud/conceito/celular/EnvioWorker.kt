@@ -67,11 +67,11 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
             }
             segurar()
             if (limpar) {
-                Ligacao.abrir(cofre, conta).use { limparCom(it.nuvem, 0) }
+                Ligacao.abrir(applicationContext, cofre, conta).use { limparCom(it.nuvem, 0) }
                 return Result.success()
             }
             situacao("enviando")
-            Ligacao.abrir(cofre, conta).use { l ->
+            Ligacao.abrir(applicationContext, cofre, conta).use { l ->
                 val r = Remessa(l.nuvem, banco, seguir = ::podeSeguir, aoAndar = { andamento = it }).rodar()
                 situacao(if (r.erros == 0) "em dia" else "${r.erros} com erro")
                 // Uma vez por dia basta: o prazo é de meses.
@@ -86,6 +86,8 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
         } catch (e: NaoAutorizado) {
             parar(e.message!!)
         } catch (e: ServidorMudou) {
+            parar(e.message!!)
+        } catch (e: PrecisaDoTailscale) {
             parar(e.message!!)
         } catch (e: Recusa) {
             // Insistir com a senha errada bloquearia o acesso por 15 minutos.

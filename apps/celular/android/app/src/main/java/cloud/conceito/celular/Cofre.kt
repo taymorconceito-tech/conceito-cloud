@@ -15,7 +15,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Como chegar à nuvem e com que conta. `ssh` ou `https`. */
+/** Como chegar à nuvem e com que conta. `ssh`, `tailscale` (SSH pela rede dele) ou `https`. */
 data class Conta(val modo: String, val servidor: String, val email: String, val senha: String)
 
 /** Configuração do app. A senha e a chave do SSH ficam cifradas com uma chave que não sai do Android Keystore. */

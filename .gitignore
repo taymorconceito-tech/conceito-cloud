@@ -13,3 +13,4 @@ Thumbs.db
 !.env.example
 dados/
 *.syso
+apps/celular/android/app/libs/

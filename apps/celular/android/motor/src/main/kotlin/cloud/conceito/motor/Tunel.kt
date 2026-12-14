@@ -70,14 +70,15 @@ class Tunel private constructor(private val sessao: Session, val porta: Int, val
 
         /**
          * [conhecida] é a identidade vista na primeira vez (`tipo base64`), ou nula. [aoVer] a recebe
-         * mesmo quando o servidor recusa a chave: ela vai no comando de autorização.
+         * mesmo quando o servidor recusa a chave: ela vai no comando de autorização. [por] é onde se conecta
+         * de fato, quando outra rede leva até o destino.
          */
-        fun abrir(destino: Destino, privada: ByteArray, conhecida: String?, aoVer: (String) -> Unit): Tunel {
+        fun abrir(destino: Destino, privada: ByteArray, conhecida: String?, por: Destino = destino, aoVer: (String) -> Unit): Tunel {
             val jsch = JSch()
             jsch.addIdentity("celular", privada, null, null)
             val guarda = Conhecido(conhecida)
             jsch.hostKeyRepository = guarda
-            val s = jsch.getSession(USUARIO, destino.maquina, destino.porta)
+            val s = jsch.getSession(USUARIO, por.maquina, por.porta)
             s.setConfig("StrictHostKeyChecking", "yes")
             s.setConfig("PreferredAuthentications", "publickey")
             // O mesmo tipo da primeira vez: o servidor tem várias chaves, e outra pareceria outro servidor.

@@ -3,7 +3,8 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 export type Permissao = 'arquivos' | 'localizacao' | 'avisos' | 'bateria';
 export type Quando = 'parado' | 'carregando' | 'sempre';
 
-export type Modo = 'ssh' | 'https';
+/** `tailscale`: por SSH, pela rede do Tailscale, que roda dentro do app. */
+export type Modo = 'ssh' | 'tailscale' | 'https';
 
 export interface PastaEnviada {
   id: number;

@@ -19,7 +19,7 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -31,9 +31,18 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/celular/tailnet/go.mod
+          cache-dependency-path: apps/celular/tailnet/go.sum
       - run: npm ci
       - name: Telas
         run: npm test -w @conceito/celular && npm run android -w @conceito/celular
+      - name: Tailscale dentro do app
+        working-directory: apps/celular/tailnet
+        run: |
+          go vet . && go test -race .
+          ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME ./gerar.sh
       - name: Chave de assinatura
         env:
           CHAVE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

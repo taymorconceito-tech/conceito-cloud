@@ -8,8 +8,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.OnBackPressedCallback
+import androidx.lifecycle.Lifecycle
 import cloud.conceito.motor.Acesso
 import cloud.conceito.motor.Arquivo
 import cloud.conceito.motor.Estado
@@ -115,14 +117,14 @@ class ConceitoPlugin : Plugin() {
             val google = call.getBoolean("google", false) == true
             chegando(servidor) {
                 val acesso = if (google) pelaConta(modo, servidor, vez) else Acesso(call.texto("email").lowercase(), call.texto("senha"))
-                JSObject().put("nome", concluir(modo, servidor, acesso))
+                JSObject().put("nome", concluir(modo, servidor, acesso, vez))
             }
         }
     }
 
     private fun caminho(call: PluginCall): Pair<String, String> {
         val modo = call.texto("modo")
-        return modo to call.texto("servidor").let { if (modo == "ssh") lerDestino(it).toString() else normalizarServidor(it) }
+        return modo to call.texto("servidor").let { if (modo == "https") normalizarServidor(it) else lerDestino(it).toString() }
     }
 
     private fun <T> chegando(servidor: String, fn: () -> T): T = try {
@@ -132,7 +134,15 @@ class ConceitoPlugin : Plugin() {
         throw Falha("nao_autorizado", "O servidor ainda não autorizou este celular", JSObject().put("comando", comando))
     } catch (_: LoginCancelado) {
         throw Falha("cancelado", "O login foi cancelado")
+    } finally {
+        LoginService.desligar(context)
     }
+
+    /** Durante o login no navegador, o Android poderia congelar o app, e o túnel pararia junto. */
+    private fun pessoa(vez: Int) = Pessoa(abrirLogin = {
+        LoginService.ligar(context)
+        abrirNavegador(it, vez)
+    }, desistiu = { entrada.get() != vez })
 
     /** Outro caminho até a mesma nuvem, com a conta atual. Só guarda se funcionar. */
     @PluginMethod
@@ -143,10 +153,10 @@ class ConceitoPlugin : Plugin() {
             val conta = cofre.conta ?: throw Falha("sem_conta", "Entre primeiro")
             chegando(servidor) {
                 // Primeiro sem a conta: com o endereço errado, a senha guardada não vai para um estranho.
-                Ligacao.abrir(cofre, modo, servidor, null).use { it.nuvem.conferirEndereco() }
+                Ligacao.abrir(context, cofre, modo, servidor, null, pessoa(vez)).use { it.nuvem.conferirEndereco() }
                 val nova = conta.copy(modo = modo, servidor = servidor)
                 val pessoal = try {
-                    Ligacao.abrir(cofre, nova).use { l -> l.nuvem.espacos().first { it.tipo == "pessoal" }.id }
+                    Ligacao.abrir(context, cofre, nova, pessoa(vez)).use { l -> l.nuvem.espacos().first { it.tipo == "pessoal" }.id }
                 } catch (e: Recusa) {
                     if (e.status == 401) null else throw e
                 }
@@ -169,18 +179,22 @@ class ConceitoPlugin : Plugin() {
 
     private val aparelho get() = "${Build.MANUFACTURER}-${Build.MODEL}"
 
-    private fun pelaConta(modo: String, servidor: String, vez: Int): Acesso = Ligacao.abrir(cofre, modo, servidor, null).use { l ->
-        // Com o navegador na frente, o Android poderia congelar o app, e o túnel pararia junto.
-        LoginService.ligar(context)
-        try {
-            entrarPeloNavegador(l.nuvem, l.noNavegador, aparelho, cancelado = { entrada.get() != vez }, abrir = ::abrirNavegador)
-        } finally {
-            LoginService.desligar(context)
+    private fun pelaConta(modo: String, servidor: String, vez: Int): Acesso = pessoa(vez).let { p ->
+        Ligacao.abrir(context, cofre, modo, servidor, null, p).use { l ->
+            entrarPeloNavegador(l.nuvem, l.noNavegador, aparelho, cancelado = p.desistiu, abrir = p.abrirLogin)
         }
     }
 
     /** O navegador de verdade: o Google não aceita login dentro do app, e abre outra janela para a conta. */
-    private fun abrirNavegador(url: String) {
+    private fun abrirNavegador(url: String, vez: Int) {
+        // Depois do login do Tailscale a pessoa ainda está no navegador, e o Android só deixa abrir outra
+        // página com o app na frente.
+        val fim = SystemClock.elapsedRealtime() + 5 * 60_000
+        while (!activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            if (entrada.get() != vez) throw LoginCancelado()
+            if (SystemClock.elapsedRealtime() > fim) throw Falha("erro", "O login não terminou. Tente de novo")
+            Thread.sleep(200)
+        }
         try {
             activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: ActivityNotFoundException) {
@@ -188,8 +202,8 @@ class ConceitoPlugin : Plugin() {
         }
     }
 
-    private fun concluir(modo: String, servidor: String, acesso: Acesso): String {
-        val (quem, espacos) = Ligacao.abrir(cofre, modo, servidor, acesso).use { it.nuvem.quem() to it.nuvem.espacos() }
+    private fun concluir(modo: String, servidor: String, acesso: Acesso, vez: Int): String {
+        val (quem, espacos) = Ligacao.abrir(context, cofre, modo, servidor, acesso, pessoa(vez)).use { it.nuvem.quem() to it.nuvem.espacos() }
         val antes = banco.valor("pessoal")
         val pessoal = espacos.first { it.tipo == "pessoal" }.id
         // O id do espaço pessoal diz de quem é a conta, e em que nuvem, mesmo por outro endereço.
@@ -233,7 +247,7 @@ class ConceitoPlugin : Plugin() {
     @PluginMethod
     fun espacos(call: PluginCall) = fazer(call) {
         val conta = cofre.conta ?: throw Falha("sem_conta", "Entre primeiro")
-        val lista = Ligacao.abrir(cofre, conta).use { it.nuvem.espacos() }
+        val lista = Ligacao.abrir(context, cofre, conta).use { it.nuvem.espacos() }
         JSObject().put("espacos", JSArray(lista.map { JSObject().put("id", it.id).put("tipo", it.tipo).put("nome", it.nome) }))
     }
 

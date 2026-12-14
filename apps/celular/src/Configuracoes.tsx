@@ -16,6 +16,12 @@ const QUANDO: Record<Quando, { nome: string; detalhe: string }> = {
 };
 const nomeDaPasta = (p: PastaEnviada) => p.caminho.split('/').pop()!;
 
+const CONEXAO = {
+  tailscale: 'Pelo Tailscale',
+  ssh: 'Por SSH',
+  https: 'Por endereço https',
+};
+
 /** Tudo o que se configura no app. */
 export function Configuracoes({
   estado,
@@ -125,7 +131,7 @@ export function Configuracoes({
       <Grupo titulo="Conexão com a nuvem">
         <LinhaBotao
           icone={<Servidor />}
-          titulo={conta.modo === 'ssh' ? 'Por SSH' : 'Por endereço https'}
+          titulo={CONEXAO[conta.modo]}
           detalhe={conta.servidor}
           aoTocar={() => abrir('conexao')}
           abre
