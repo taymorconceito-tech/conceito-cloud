@@ -1,30 +1,8 @@
 import { useState } from 'react';
-import { EscolherPasta } from './EscolherPasta';
+import { Configuracoes } from './Configuracoes';
 import { Historico } from './Historico';
-import { Limpeza } from './Limpeza';
-import { comoErro, ponte, type EstadoDoApp, type Permissao, type Quando } from './ponte';
-
-const PERMISSOES: Record<Permissao, { nome: string; motivo: string }> = {
-  arquivos: {
-    nome: 'Acesso aos arquivos',
-    motivo: 'Para ler as pastas que você escolher. Só apaga algo nelas se você ligar a limpeza.',
-  },
-  localizacao: {
-    nome: 'Localização nas fotos',
-    motivo: 'Sem isto, o Android tira da cópia o lugar em que a foto foi feita.',
-  },
-  bateria: {
-    nome: 'Funcionar com a tela apagada',
-    motivo: 'Sem isto, a economia de bateria interrompe o envio.',
-  },
-  avisos: { nome: 'Avisos', motivo: 'Para avisar se o envio parar.' },
-};
-
-const QUANDO: Record<Quando, string> = {
-  parado: 'Com o celular parado (tela apagada há 5 minutos)',
-  carregando: 'Só carregando',
-  sempre: 'A qualquer momento',
-};
+import { Permissoes } from './Permissoes';
+import { comoErro, ponte, type EstadoDoApp } from './ponte';
 
 export function Inicio({
   estado,
@@ -33,11 +11,10 @@ export function Inicio({
   estado: EstadoDoApp;
   atualizar: () => Promise<void>;
 }) {
-  const [tela, setTela] = useState<'inicio' | 'pasta' | 'historico'>('inicio');
+  const [tela, setTela] = useState<'inicio' | 'configuracoes' | 'historico'>('inicio');
   const [erro, setErro] = useState('');
   const [perguntar, setPerguntar] = useState(false);
-  const { regras, permissoes, andamento } = estado;
-  const faltam = (Object.keys(PERMISSOES) as Permissao[]).filter((p) => !permissoes[p]);
+  const { permissoes, andamento } = estado;
 
   const fazer = (p: Promise<unknown>) =>
     p.then(
@@ -49,6 +26,7 @@ export function Inicio({
     );
   const voltar = () => {
     setTela('inicio');
+    setErro('');
     void atualizar();
   };
   const enviar = (dadosMoveis: boolean) => {
@@ -56,7 +34,17 @@ export function Inicio({
     void fazer(ponte.enviarAgora({ dadosMoveis }));
   };
 
-  if (tela === 'pasta') return <EscolherPasta aoFechar={voltar} />;
+  if (tela === 'configuracoes' && estado.conta) {
+    return (
+      <Configuracoes
+        estado={estado}
+        conta={estado.conta}
+        fazer={fazer}
+        erro={erro}
+        aoFechar={voltar}
+      />
+    );
+  }
   if (tela === 'historico') return <Historico aoFechar={voltar} />;
 
   return (
@@ -67,26 +55,7 @@ export function Inicio({
         </p>
       )}
 
-      {faltam.length > 0 && (
-        <section className="cartao" aria-label="Permissões">
-          <h2 className="font-semibold">Falta permitir</h2>
-          {faltam.map((p) => (
-            <div key={p} className="flex items-center justify-between gap-3">
-              <div>
-                <p>{PERMISSOES[p].nome}</p>
-                <p className="text-suave text-sm">{PERMISSOES[p].motivo}</p>
-              </div>
-              <button
-                className="botao-leve"
-                aria-label={`Permitir: ${PERMISSOES[p].nome}`}
-                onClick={() => void fazer(ponte.pedirPermissao({ qual: p }))}
-              >
-                Permitir
-              </button>
-            </div>
-          ))}
-        </section>
-      )}
+      <Permissoes permissoes={permissoes} fazer={fazer} />
 
       <section className="cartao" aria-label="Envio">
         <p>
@@ -118,6 +87,9 @@ export function Inicio({
             </p>
           )
         )}
+        {estado.pastas.length === 0 && (
+          <p>Nenhuma pasta é enviada ainda. Escolha a primeira em Configurações.</p>
+        )}
         {perguntar ? (
           <div className="flex flex-col gap-2">
             <p>Você está sem Wi-Fi. Enviar usando os dados do celular?</p>
@@ -142,73 +114,15 @@ export function Inicio({
         </button>
       </section>
 
-      <section className="cartao" aria-label="Pastas">
-        <h2 className="font-semibold">Pastas enviadas</h2>
-        {estado.pastas.length === 0 && <p className="text-suave">Nenhuma ainda.</p>}
-        {estado.pastas.map((p) => (
-          <div key={p.id} className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="break-words">{p.caminho}</p>
-              <p className="text-suave text-sm break-words">para {p.destino}</p>
-            </div>
-            <button
-              className="botao-leve"
-              aria-label={`Parar de enviar ${p.caminho}`}
-              onClick={() => void fazer(ponte.esquecerPasta({ id: p.id }))}
-            >
-              Parar
-            </button>
-          </div>
-        ))}
-        <button
-          className="botao-leve"
-          disabled={!permissoes.arquivos}
-          onClick={() => setTela('pasta')}
-        >
-          Incluir pasta
-        </button>
-      </section>
-
-      <section className="cartao" aria-label="Regras">
-        <label>
-          Quando enviar
-          <select
-            className="campo"
-            value={regras.quando}
-            onChange={(e) =>
-              void fazer(ponte.definirRegras({ ...regras, quando: e.target.value as Quando }))
-            }
-          >
-            {Object.entries(QUANDO).map(([valor, texto]) => (
-              <option key={valor} value={valor}>
-                {texto}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex min-h-11 items-center gap-2">
-          <input
-            type="checkbox"
-            checked={regras.soWifi}
-            onChange={(e) =>
-              void fazer(ponte.definirRegras({ ...regras, soWifi: e.target.checked }))
-            }
-          />
-          Só no Wi-Fi
-        </label>
-      </section>
-
-      <Limpeza estado={estado} fazer={fazer} />
-
-      <section className="cartao" aria-label="Conta">
-        <p className="break-all">
-          {estado.conta?.email}
-          <span className="text-suave block text-sm">{estado.conta?.servidor}</span>
-        </p>
-        <button className="botao-leve" onClick={() => void fazer(ponte.sair())}>
-          Sair
-        </button>
-      </section>
+      <button
+        className="botao-leve"
+        onClick={() => {
+          setErro('');
+          setTela('configuracoes');
+        }}
+      >
+        Configurações
+      </button>
     </>
   );
 }

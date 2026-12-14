@@ -1,7 +1,9 @@
-import { registerPlugin } from '@capacitor/core';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 
 export type Permissao = 'arquivos' | 'localizacao' | 'avisos' | 'bateria';
 export type Quando = 'parado' | 'carregando' | 'sempre';
+
+export type Modo = 'ssh' | 'https';
 
 export interface PastaEnviada {
   id: number;
@@ -12,7 +14,7 @@ export interface PastaEnviada {
 
 /** O que o Android não tem para informar não vem. */
 export interface EstadoDoApp {
-  conta?: { modo: 'ssh' | 'https'; servidor: string; email: string };
+  conta?: { modo: Modo; servidor: string; email: string };
   bloqueio?: string;
   regras: { quando: Quando; soWifi: boolean };
   permissoes: Record<Permissao, boolean>;
@@ -49,11 +51,12 @@ export interface Ponte {
   estado(): Promise<EstadoDoApp>;
   /** Com `google`, abre o navegador e espera a pessoa escolher a conta. */
   entrar(
-    d: { modo: 'ssh' | 'https'; servidor: string } & (
-      { google: true } | { email: string; senha: string }
-    ),
+    d: { modo: Modo; servidor: string } & ({ google: true } | { email: string; senha: string }),
   ): Promise<{ nome: string }>;
+  /** Também desiste de `definirConexao`. */
   cancelarEntrada(): Promise<void>;
+  /** Outro caminho até a mesma nuvem, com a conta atual. Só guarda se funcionar. */
+  definirConexao(d: { modo: Modo; servidor: string }): Promise<void>;
   sair(): Promise<void>;
   listarPastas(d: { caminho: string }): Promise<{ arquivos: number; pastas: string[] }>;
   espacos(): Promise<{ espacos: { id: string; tipo: 'empresa' | 'pessoal'; nome: string }[] }>;
@@ -71,6 +74,8 @@ export interface Ponte {
   limparAgora(d: { confirmacao: string }): Promise<void>;
   historico(): Promise<DadosDoHistorico>;
   pedirPermissao(d: { qual: Permissao }): Promise<void>;
+  /** O botão ou o gesto de voltar do Android. Sem ninguém ouvindo, ele sai do app. */
+  addListener(evento: 'voltar', fn: () => void): Promise<PluginListenerHandle>;
 }
 
 export const ponte = registerPlugin<Ponte>('Conceito');

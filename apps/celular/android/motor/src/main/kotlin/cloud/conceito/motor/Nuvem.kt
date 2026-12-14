@@ -94,7 +94,8 @@ class Nuvem(
             chamar("GET", "/auth/session")
         } catch (e: Recusa) {
             if (e.codigo == "nao_autenticado") return
-            throw e
+            // Sem um código nosso, quem recusou foi outro site.
+            if (!e.codigo.startsWith("http_")) throw e
         }
         throw SemConexao("Este endereço não parece ser o da nuvem. Confira")
     }

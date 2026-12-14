@@ -38,7 +38,7 @@ export function Limpeza({
 
   return (
     <section className="cartao" aria-label="Espaço no celular">
-      <h2 className="font-semibold">Liberar espaço no celular</h2>
+      <h3 className="font-semibold">Liberar espaço no celular</h3>
       <p>
         {limpeza.meses
           ? `Ligado: apaga do celular ${emMeses(limpeza.meses)} depois do envio. Na nuvem, tudo continua.`

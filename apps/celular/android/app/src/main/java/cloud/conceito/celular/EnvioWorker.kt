@@ -44,6 +44,9 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
     private val limpar = inputData.getBoolean(LIMPAR, false)
     private val dadosMoveis = inputData.getBoolean(DADOS_MOVEIS, false)
 
+    /** A conta e a conexão com que esta rodada começou. */
+    private var usada: Conta? = null
+
     override fun doWork(): Result {
         // Duas rodadas não podem mexer no mesmo arquivo ao mesmo tempo. A pedida espera: com a pessoa
         // usando o celular, a automática para sozinha.
@@ -53,6 +56,7 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
         }
         try {
             val conta = cofre.conta ?: return Result.success()
+            usada = conta
             if (cofre.bloqueio != null || banco.pastas().isEmpty()) return Result.success()
             if (!pedido) esperarFicarParado()
             motivo()?.let {
@@ -173,6 +177,8 @@ class EnvioWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) 
 
     /** Só a pessoa resolve: para de tentar e avisa uma vez. */
     private fun parar(texto: String) {
+        // A pessoa trocou a conexão ou saiu no meio da rodada: a falha é do caminho antigo.
+        if (cofre.conta != usada) return
         cofre.bloqueio = texto
         situacao(texto)
         canais(applicationContext)

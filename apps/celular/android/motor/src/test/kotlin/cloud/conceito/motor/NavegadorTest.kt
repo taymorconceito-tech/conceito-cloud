@@ -1,6 +1,8 @@
 package cloud.conceito.motor
 
 import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -54,6 +56,19 @@ class NavegadorTest {
     @Test fun `codigo inventado nao entra`() {
         assertThrows(Recusa::class.java) {
             entrarPeloNavegador(Nuvem(Servidor.url, null), "http://localhost:1", "x") { url -> thread { ler(url).let { volta(it, "codigo=inventado&estado=" + it["estado"]) } } }
+        }
+    }
+
+    @Test fun `outro site que pede senha nao passa pela nuvem`() {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { site ->
+            thread {
+                site.accept().use { c ->
+                    val pedido = c.getInputStream().bufferedReader()
+                    while (!pedido.readLine().isNullOrEmpty()) Unit
+                    c.getOutputStream().write("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
+                }
+            }
+            assertThrows(SemConexao::class.java) { Nuvem("http://127.0.0.1:${site.localPort}", null).conferirEndereco() }
         }
     }
 }

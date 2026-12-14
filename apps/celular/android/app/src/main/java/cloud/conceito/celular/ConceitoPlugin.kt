@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.activity.OnBackPressedCallback
 import cloud.conceito.motor.Acesso
 import cloud.conceito.motor.Arquivo
 import cloud.conceito.motor.Estado
@@ -45,6 +46,18 @@ class ConceitoPlugin : Plugin() {
     private val cofre by lazy { Cofre(context) }
     private val banco by lazy { Banco.de(context) }
     private val raiz get() = Environment.getExternalStorageDirectory()
+
+    /** O voltar do Android volta uma tela. Sem tela para fechar, sai do app, como sem este código. */
+    override fun load() {
+        activity.onBackPressedDispatcher.addCallback(activity, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (hasListeners("voltar")) return notifyListeners("voltar", JSObject())
+                isEnabled = false
+                activity.onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
+            }
+        })
+    }
 
     private class Falha(val codigo: String, mensagem: String, val dados: JSObject? = null) : Exception(mensagem)
 
@@ -98,18 +111,53 @@ class ConceitoPlugin : Plugin() {
         // Uma tentativa nova encerra a que ficou esperando o navegador.
         val vez = entrada.incrementAndGet()
         fazer(call, demorada) {
-            val modo = call.texto("modo")
-            val servidor = call.texto("servidor").let { if (modo == "ssh") lerDestino(it).toString() else normalizarServidor(it) }
+            val (modo, servidor) = caminho(call)
             val google = call.getBoolean("google", false) == true
-            try {
+            chegando(servidor) {
                 val acesso = if (google) pelaConta(modo, servidor, vez) else Acesso(call.texto("email").lowercase(), call.texto("senha"))
                 JSObject().put("nome", concluir(modo, servidor, acesso))
-            } catch (_: NaoAutorizado) {
-                val comando = Tunel.comando(aparelho, cofre.chave().publica, cofre.identidade(servidor))
-                throw Falha("nao_autorizado", "O servidor ainda não autorizou este celular", JSObject().put("comando", comando))
-            } catch (_: LoginCancelado) {
-                throw Falha("cancelado", "O login foi cancelado")
             }
+        }
+    }
+
+    private fun caminho(call: PluginCall): Pair<String, String> {
+        val modo = call.texto("modo")
+        return modo to call.texto("servidor").let { if (modo == "ssh") lerDestino(it).toString() else normalizarServidor(it) }
+    }
+
+    private fun <T> chegando(servidor: String, fn: () -> T): T = try {
+        fn()
+    } catch (_: NaoAutorizado) {
+        val comando = Tunel.comando(aparelho, cofre.chave().publica, cofre.identidade(servidor))
+        throw Falha("nao_autorizado", "O servidor ainda não autorizou este celular", JSObject().put("comando", comando))
+    } catch (_: LoginCancelado) {
+        throw Falha("cancelado", "O login foi cancelado")
+    }
+
+    /** Outro caminho até a mesma nuvem, com a conta atual. Só guarda se funcionar. */
+    @PluginMethod
+    fun definirConexao(call: PluginCall) {
+        val vez = entrada.incrementAndGet()
+        fazer(call, demorada) {
+            val (modo, servidor) = caminho(call)
+            val conta = cofre.conta ?: throw Falha("sem_conta", "Entre primeiro")
+            chegando(servidor) {
+                // Primeiro sem a conta: com o endereço errado, a senha guardada não vai para um estranho.
+                Ligacao.abrir(cofre, modo, servidor, null).use { it.nuvem.conferirEndereco() }
+                val nova = conta.copy(modo = modo, servidor = servidor)
+                val pessoal = try {
+                    Ligacao.abrir(cofre, nova).use { l -> l.nuvem.espacos().first { it.tipo == "pessoal" }.id }
+                } catch (e: Recusa) {
+                    if (e.status == 401) null else throw e
+                }
+                if (pessoal == null || pessoal != banco.valor("pessoal")) {
+                    throw Falha("outra_nuvem", "Este endereço não reconhece a sua conta. Para usar outra nuvem, saia da conta e entre de novo")
+                }
+                if (entrada.get() != vez) throw LoginCancelado() // a pessoa desistiu, ou saiu da conta
+                cofre.conta = nova
+                cofre.bloqueio = null
+            }
+            null
         }
     }
 
@@ -157,6 +205,7 @@ class ConceitoPlugin : Plugin() {
 
     @PluginMethod
     fun sair(call: PluginCall) = fazer(call) {
+        entrada.incrementAndGet() // uma troca de conexão em andamento traria a conta de volta
         cofre.conta = null
         cofre.bloqueio = null
         null
