@@ -193,7 +193,7 @@ Teste primeiro dentro da empresa, com o IP do servidor na rede. O instalador o m
 1. **Veja se a sua internet aceita.** Na página do roteador, procure o IP da internet (**WAN**) e compare com o que aparece em [ifconfig.me](https://ifconfig.me), aberto na empresa.
    - **Iguais:** siga.
    - **Diferentes:** o provedor divide um IP entre vários clientes (CGNAT), e ninguém de fora chega ao servidor. Peça um **IP público** ao provedor, ou use o Tailscale.
-2. **Feche o login por senha do SSH.** O instalador já fez isso para quem vem da internet; dentro da rede a senha continua valendo. Confira com `bash scripts/fechar-senha-ssh.sh`, que tem de dizer que o SSH não aceita senha vinda da internet. **Se não disser, não siga.**
+2. **Feche o login por senha do SSH.** O instalador já fez isso para quem vem da internet; dentro da rede a senha continua valendo. Confira com `bash scripts/fechar-senha-ssh.sh`, que tem de dizer que o SSH não aceita senha vinda da internet. **Se não disser, não siga.** Depois rode `sudo bash scripts/so-app-na-internet.sh`: pela internet passa a entrar só o usuário do túnel, e você administra o servidor de dentro da rede ou pelo Tailscale. E `sudo bash scripts/ligar-atualizacoes.sh` instala sozinho as correções de segurança do sistema.
 3. **Libere uma porta no roteador.** Em "encaminhamento de portas" (port forwarding), mande a porta externa **2222** (TCP) para a porta **22** do IP do servidor. Não libere nenhuma outra.
 4. **Se o IP da internet muda**, o que é comum, crie um nome que o acompanhe (DDNS). Muitos roteadores têm a opção pronta.
 5. **No programa do Windows**, use esse nome, ou o IP da internet, com a porta: `nome-da-empresa.exemplo.net:2222`.

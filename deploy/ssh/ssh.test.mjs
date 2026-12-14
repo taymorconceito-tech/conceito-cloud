@@ -190,6 +190,25 @@ test('fechar a senha vale só para a internet, e não tranca quem entrou por ela
   assert.match(fechar(), /já não aceita senha/);
 });
 
+test('pela internet, só o usuário do túnel entra, e as outras regras dele continuam', () => {
+  const efetivo = (user, addr) =>
+    docker('exec', nome, 'sshd', '-T', '-C', `user=${user},host=x,addr=${addr}`);
+  const regra = (...args) =>
+    docker('exec', nome, 'bash', '/scripts/so-app-na-internet.sh', ...args);
+  assert.match(regra(), /só aceita o app/);
+  for (const addr of ['203.0.113.9', '2001:db8::9'])
+    assert.deepEqual(efetivo('root', addr).match(/^allowusers .*$/gm), [
+      'allowusers conceito-nuvem',
+    ]);
+  for (const addr of ['192.168.1.7', '10.1.1.1', '::1', 'fe80::1'])
+    assert.doesNotMatch(efetivo('root', addr), /^allowusers/m);
+  assert.match(efetivo('conceito-nuvem', '203.0.113.9'), /^permitopen 127\.0\.0\.1:18080$/m);
+  assert.match(efetivo('conceito-nuvem', '203.0.113.9'), /^passwordauthentication no$/m);
+  regra('desligar');
+  assert.doesNotMatch(efetivo('root', '203.0.113.9'), /^allowusers/m);
+  regra();
+});
+
 test('revogar derruba na hora quem estava ligado', async () => {
   const p = spawn('ssh', [...opcoes(), '-N', 'conceito-nuvem@127.0.0.1'], { stdio: 'ignore' });
   const saiu = new Promise((ok) => p.once('exit', () => ok('caiu')));
